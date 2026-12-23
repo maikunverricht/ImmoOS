@@ -157,8 +157,21 @@ button.primaer:hover{filter:none;opacity:.9;background:var(--akzent)}
 input,select,textarea{border-radius:10px}
 select{border-radius:999px}
 #bottomnav button{box-shadow:none;border-radius:12px}
+/* Seit 23.12.2026: Knöpfe mit Körper wie im Kontor (Farben aus Kontor/himmel/form.css, sonst flach wie bisher) */
+@media screen{
+#inhalt button,dialog button{border-radius:14px;background:var(--f-blatt,var(--panel));box-shadow:inset 0 1px 0 var(--f-glanz,transparent),0 2px 0 var(--f-kante,transparent),var(--f-fall,var(--schatten));transition:transform .14s ease,box-shadow .14s ease}
+#inhalt button.klein,dialog button.klein{border-radius:10px}
+#inhalt button:active,dialog button:active{transform:translateY(2px);box-shadow:inset 0 1px 0 var(--f-glanz,transparent)}
+#inhalt button.primaer,dialog button.primaer{font-weight:600;background:var(--f-haupt,var(--akzent));color:var(--f-haupt-schrift,var(--akzent-text));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 2px 0 var(--f-l1,transparent),0 4px 0 var(--f-l2,transparent),0 6px 0 var(--f-l3,transparent),var(--f-fall,var(--schatten))}
+#inhalt button.primaer:active,dialog button.primaer:active{transform:translateY(4px);box-shadow:0 2px 0 var(--f-l1,transparent)}
+}
 /* ═══ Ende Werkbank-Leitstand ═══ */
 </style>
+<!-- Himmel im Kopfband, eine Quelle für Kontor und alle Werkzeuge -->
+<script src="../Kontor/himmel/himmel.js" defer></script>
+<link rel="stylesheet" href="../Kontor/himmel/form.css">
+<script src="../Kontor/himmel/bewegung.js" defer></script>
 </head>
 <body>
 <nav id="seitenleiste">
