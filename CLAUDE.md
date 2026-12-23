@@ -17,6 +17,7 @@ Live: <https://maikunverricht.github.io/ImmoOS/>, eingebettet im [Kontor](https:
 ## Aussehen
 
 - Vor jeder Arbeit an der Oberfläche den Skill `werkbank-stil` lesen: im Kontor-Repo unter `.claude/skills/werkbank-stil/SKILL.md` ([online](https://github.com/maikunverricht/Kontor/blob/main/.claude/skills/werkbank-stil/SKILL.md)). Er ist die einzige Quelle für den gemeinsamen Stil, hier nichts davon wiederholen.
+- Danach den Skill `immo-oberflaeche` lesen: Knopfformen und Flächen, die nur ImmoOS hat.
 - ImmoOS hat einen eigenen Block „Werkbank-Leitstand · ImmoOS“ mit eigenen Variablen (`--bg`, `--panel`, `--akzent`). Den gemeinsamen Block der anderen Werkzeuge hier nicht einsetzen.
 
 ## Arbeitsweise
@@ -26,3 +27,12 @@ Live: <https://maikunverricht.github.io/ImmoOS/>, eingebettet im [Kontor](https:
 - `main` ist live: GitHub Pages liefert den Stand nach dem Merge aus, es dauert einige Minuten. Deshalb über Branch und Pull Request arbeiten.
 - Das Repo ist öffentlich. Keine echten Kunden-, Personal- oder Lohndaten, Stundensätze, Schlüssel oder Zugänge einchecken, auch nicht als Beispiel.
 - Bei größeren Wünschen zuerst die offenen Punkte klären, dann bauen.
+
+## Ordner `.claude/`
+
+- `rules/`: Code, Buchungslogik, Prüfen. Gelten von selbst.
+- `commands/`: `/pruefen`, `/ausliefern`
+- `agents/`: `pruefer-oberflaeche`, `pruefer-zahlen`
+- `hooks/`: prüft `index.html` nach jeder Änderung und hält Datendateien aus Commits heraus. Braucht Node.
+- `skills/` fürs Fach: `immo-oberflaeche`, `jahreswerte`
+- `skills/` für den Weg von der Idee zum Auftrag, einzeln nutzbar: `/brainstorming` → `/grill-me` → `/research` → `/prompt-master` → `/writing-plans` → `/writing-for-agents` → `/humanizer` → `/skill-creator` → `/handoff`

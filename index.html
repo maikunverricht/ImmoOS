@@ -167,6 +167,105 @@ select{border-radius:999px}
 #inhalt button.primaer:active,dialog button.primaer:active{transform:translateY(4px);box-shadow:0 2px 0 var(--f-l1,transparent)}
 }
 /* ═══ Ende Werkbank-Leitstand ═══ */
+/* ═══ Immobilien-Bausteine (seit 23.12.2026) ═══
+   Knopfformen und Flächen, die nur ImmoOS hat: Hausknopf, Klingelknopf, Schlüsselknopf, Straße, Mietjahr.
+   Beschrieben im Skill immo-oberflaeche. Farben kommen aus form.css (--f-…), der Wert dahinter gilt ohne Kontor. */
+:root{--i-blau:#2F5BCB;--i-blau-hell:#AFC5F6;--i-offen:#C2413B;--i-offen-grund:#F9DCD8;--i-wand:#F3F6FC;--i-wand-2:#DCE5F4;--i-dach:#4C5D78;--i-strich:#9FB0CC}
+[data-theme="dark"]{--i-blau:#5C89F2;--i-blau-hell:#2B4C9E;--i-offen:#F08C82;--i-offen-grund:#4A2325;--i-wand:#2B3A50;--i-wand-2:#1F2C3F;--i-dach:#8398B8;--i-strich:#5B6E8C}
+.sym{width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.27em}
+#seitenleiste h1{display:flex;align-items:center;gap:9px}
+#seitenleiste h1 .sym{color:var(--i-blau);width:1.4em;height:1.4em}
+#seitenleiste button.nav .sym{color:var(--muted)} #seitenleiste button.nav.aktiv .sym{color:var(--i-blau)}
+#bottomnav .ico .sym,#mehrsheet .ico .sym{display:block;width:23px;height:23px}
+#bottomnav button.aktiv .sym{color:var(--i-blau)}
+/* Text direkt auf dem Himmel */
+html[data-himmel-dunkel] #inhalt>h2:first-child,html[data-himmel-dunkel] #inhalt>.werkzeuge:first-child h2,html[data-himmel-dunkel] #inhalt>.karte:first-child+h2{color:#F4F7FB;text-shadow:0 1px 12px rgba(0,10,30,.35)}
+#inhalt>h2+.werkzeuge>span:not(.sp){background:var(--panel);border-radius:10px;padding:6px 12px;margin:0}
+
+/* Monat blättern */
+.monat{display:inline-flex;align-items:center;border-radius:14px;background:var(--panel);box-shadow:var(--schatten);padding:3px}
+.monat b{min-width:9.2em;text-align:center;font-weight:600}
+#inhalt .monat button{width:40px;height:36px;min-height:36px;padding:0;border-radius:11px;box-shadow:none;background:none;display:grid;place-items:center}
+#inhalt .monat button:hover{background:var(--hover)}
+
+/* Aufteilung: links Haus und Klingeln, rechts Geld und Termine; am Handy eine Spalte in eigener Reihenfolge */
+.ueber{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(300px,1fr);gap:14px;align-items:start}
+.ueber .spalte{display:flex;flex-direction:column;gap:14px;min-width:0}
+.ueber .karte{margin:0}
+.karte>.kk{display:flex;align-items:center;gap:10px;margin-bottom:12px} .karte>.kk h3{margin:0;flex:1}
+
+/* Hausknopf: die Fassade ist der Knopf, jedes Fenster eine Wohneinheit */
+.strasse{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px 6px;align-items:start}
+#inhalt button.haus{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:0;width:100%;padding:6px 4px 4px;border-radius:14px;background:none;box-shadow:none;text-align:center;color:var(--text)}
+#inhalt button.haus:hover{background:var(--hover)} #inhalt button.haus:active{transform:none}
+button.haus svg{height:138px;width:auto;max-width:100%;overflow:visible;transition:transform .22s cubic-bezier(.3,1.35,.5,1)}
+button.haus:hover svg{transform:translateY(-4px)} button.haus:active svg{transform:translateY(1px)}
+button.haus .boden{display:block;align-self:stretch;height:5px;border-radius:3px;background:var(--i-wand-2);margin:0 0 9px}
+button.haus b{font-weight:600;line-height:1.25} button.haus small{font-size:12.5px;color:var(--muted);line-height:1.35}
+.hs-schatten{fill:var(--i-wand-2)} .hs-wand{fill:var(--i-wand);stroke:var(--i-strich);stroke-width:1} .hs-dach{fill:var(--i-dach)} .hs-tuer{fill:var(--i-dach)}
+.hs-f{stroke-width:1.6} .hs-f.bezahlt{fill:var(--i-blau);stroke:var(--i-blau)} .hs-f.offen{fill:var(--i-offen-grund);stroke:var(--i-offen)}
+.hs-f.ohne{fill:var(--i-blau-hell);stroke:var(--i-blau-hell)} .hs-f.leer{fill:none;stroke:var(--i-strich);stroke-dasharray:3 2.5} .hs-f.fremd{fill:var(--i-wand-2);stroke:none}
+.hs-k{stroke:var(--panel);stroke-width:1.2;opacity:.6} .hs-neu{fill:none;stroke:var(--i-strich);stroke-width:1.8;stroke-dasharray:6 5} .hs-plus{stroke:var(--i-blau);stroke-width:3;stroke-linecap:round}
+.zeichen{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:12px;font-size:12.5px;color:var(--muted)}
+.zeichen span{display:inline-flex;align-items:center;gap:6px} .zeichen svg{width:12px;height:15px}
+
+/* Klingelschilder: ein Schild je Mietverhältnis, der Klingelknopf bestätigt den Eingang */
+.tafel{border-radius:14px;background:var(--f-rinne,var(--chip));box-shadow:var(--f-rinne-i,var(--k-innen));padding:8px;display:grid;gap:6px}
+.tafel+.tafel{margin-top:12px} .tafel>h4{margin:3px 6px 2px;font-size:13px;font-weight:600}
+.schild{display:grid;grid-template-columns:minmax(0,1fr) auto 178px;align-items:center;gap:12px;min-height:52px;padding:7px 8px 7px 14px;border-radius:10px;background:var(--panel)}
+.schild .wer{min-width:0} .schild .wer b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .schild small{color:var(--muted);font-size:12.5px}
+.schild .geld{text-align:right;white-space:nowrap} .schild .geld small{display:block}
+.schild .da{display:flex;align-items:center;gap:7px;color:var(--gruen);font-weight:600;font-size:13px;padding-left:9px}
+#inhalt button.klingel{display:flex;align-items:center;gap:9px;padding:4px 13px 4px 5px;border-radius:999px;font-size:13px;min-height:38px}
+button.klingel .knopf{width:29px;height:29px;border-radius:50%;display:grid;place-items:center;flex:none;color:#fff;background:radial-gradient(circle at 36% 28%,var(--f-l1,#7FA0EE),var(--i-blau) 62%);box-shadow:0 0 0 3px var(--panel),0 0 0 4px var(--i-strich)}
+button.klingel .knopf .sym{width:16px;height:16px;transform-origin:50% 10%}
+button.klingel:hover .sym{animation:iLaeuten .5s ease}
+@keyframes iLaeuten{25%{transform:rotate(14deg)}55%{transform:rotate(-11deg)}80%{transform:rotate(5deg)}}
+
+/* Schlüsselknopf: Anhänger mit Loch, für alles rund ums Einziehen */
+#inhalt button.schluessel{position:relative;display:inline-flex;align-items:center;gap:7px;padding-left:30px;border-radius:19px 10px 10px 19px}
+button.schluessel::before{content:"";position:absolute;left:11px;top:50%;width:9px;height:9px;margin-top:-4.5px;border-radius:50%;background:var(--i-wand-2);box-shadow:inset 0 1px 2px rgba(20,40,80,.45),0 0 0 1.5px var(--i-strich)}
+
+/* Mieteingang */
+.eingang{background:var(--f-haupt,var(--i-blau));color:#fff;border-radius:18px;padding:18px;box-shadow:var(--schatten);display:grid;grid-template-columns:132px minmax(0,1fr);gap:18px;align-items:center}
+.eingang .ring{position:relative;width:132px;height:132px} .eingang .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.eingang circle{fill:none;stroke:rgba(255,255,255,.22);stroke-width:9} .eingang circle.w{stroke:#fff;stroke-linecap:round}
+.eingang circle.w.neu{animation:iRing .8s cubic-bezier(.3,.9,.3,1)} @keyframes iRing{from{stroke-dasharray:0 100}}
+.eingang .ring span{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font-size:12.5px;line-height:1.3} .eingang .ring b{font-size:32px;font-weight:300;letter-spacing:-.03em;line-height:1.05}
+.eingang dl{margin:0;display:grid;gap:9px} .eingang dt{font-size:12.5px;opacity:.88} .eingang dd{margin:0;font-size:20px;font-weight:300;letter-spacing:-.02em;line-height:1.2} .eingang .gross dd{font-size:27px}
+
+/* Mietjahr: zwölf Säulen, jede wählt ihren Monat */
+.mietjahr{display:grid;grid-template-columns:repeat(12,1fr);gap:4px}
+#inhalt .mietjahr button{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:6px 3px 5px;border-radius:10px;background:none;box-shadow:none;font-size:11.5px;min-width:0;color:var(--muted)}
+#inhalt .mietjahr button:hover{background:var(--hover)}
+#inhalt .mietjahr button[aria-pressed="true"]{background:var(--f-blatt,var(--chip));color:var(--text);font-weight:600;box-shadow:inset 0 1px 0 var(--f-glanz,transparent),0 2px 0 var(--f-kante,transparent),var(--schatten)}
+.mietjahr .s{height:84px;display:flex;align-items:flex-end;justify-content:center}
+.mietjahr .s i{display:flex;align-items:flex-end;width:min(100%,18px);border-radius:4px;background:var(--i-offen-grund);box-shadow:inset 0 0 0 1.4px var(--i-offen);overflow:hidden}
+.mietjahr .s i.voll{box-shadow:none} .mietjahr .s i.nix{height:5px;background:var(--i-wand-2);box-shadow:none} .mietjahr .s i em{display:block;width:100%;background:var(--i-blau)}
+
+/* Anstehend */
+.anstehend{display:grid;gap:2px;margin:0 -8px}
+#inhalt .anstehend button{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:11px;align-items:center;text-align:left;width:100%;padding:8px;border-radius:12px;background:none;box-shadow:none}
+#inhalt .anstehend button:hover{background:var(--hover)}
+.anstehend .bild{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--chip);color:var(--i-blau)} .anstehend .eilt .bild{background:var(--i-offen-grund);color:var(--i-offen)}
+.anstehend b{display:block;font-weight:600;line-height:1.3} .anstehend small{font-size:12.5px;color:var(--muted);line-height:1.35;display:block} .anstehend button>.sym{color:var(--muted)}
+
+/* Objektseite */
+.objekte{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px} .objekte .karte{margin:0;padding:10px 10px 12px;display:flex;flex-direction:column}
+.objekte button.haus svg{height:164px}
+.objekte .fuss{display:flex;align-items:center;gap:8px;margin-top:auto;padding:10px 6px 0;font-size:13px;color:var(--muted)} .objekte .fuss span{flex:1}
+@media (min-width:721px){#statuszeile{left:239px}}
+@media (max-width:1060px){.ueber{grid-template-columns:minmax(0,1fr)} .ueber .spalte{display:contents} .ueber .o1{order:1} .ueber .o2{order:2} .ueber .o3{order:3} .ueber .o4{order:4} .ueber .o5{order:5}}
+@media (max-width:720px){
+  .kennzahlen{grid-template-columns:repeat(2,minmax(0,1fr))} .kennzahl{overflow-wrap:anywhere} #inhalt td{min-width:0;overflow-wrap:anywhere}
+  #inhalt button:not(.klein){min-height:40px} .strasse{grid-template-columns:repeat(2,minmax(0,1fr))} button.haus svg{height:116px}
+  .schild{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:9px 10px 9px 13px} .schild .tat{grid-column:1/-1} .schild .da{padding-left:0} .schild.ok .tat{display:none}
+  .schild.ok .geld::after{content:"✓ bezahlt";display:block;color:var(--gruen);font-size:12.5px;font-weight:600}
+  .schild.ok .geld small{display:none} #inhalt button.klingel{width:100%} .monat{flex:1 1 100%;justify-content:space-between}
+  .eingang{grid-template-columns:112px minmax(0,1fr);gap:16px;padding:16px} .eingang .ring{width:112px;height:112px} .eingang .gross dd{font-size:24px} .eingang dd{font-size:18px}
+}
+@media (prefers-reduced-motion:reduce){button.haus svg{transition:none} button.haus:hover svg{transform:none} button.klingel:hover .sym,.eingang circle.w.neu{animation:none}}
+/* ═══ Ende Immobilien-Bausteine ═══ */
 </style>
 <!-- Himmel im Kopfband, eine Quelle für Kontor und alle Werkzeuge -->
 <script src="../Kontor/himmel/himmel.js" defer></script>
@@ -175,10 +274,10 @@ select{border-radius:999px}
 </head>
 <body>
 <nav id="seitenleiste">
-  <h1>🏠 ImmoTool</h1>
+  <h1><svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5M10 20v-5h4v5"/></svg>ImmoTool</h1>
   <div id="navliste"></div>
   <div class="sp"></div>
-  <button class="nav" onclick="themeWechseln()">🌓 Hell/Dunkel</button>
+  <button class="nav" onclick="themeWechseln()"><svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg>Hell/Dunkel</button>
 </nav>
 <main id="inhalt"></main>
 <div id="statuszeile"><span id="dateiinfo">Keine Datendatei</span><span class="sp"></span><span id="speicherstatus"></span></div>
@@ -570,11 +669,34 @@ function eingangDialog(sollId){
 }
 /* ============ UI-Gerüst: Navigation, Modal, Formulare ============ */
 const SEITEN = [
-  ["dashboard","📊","Dashboard"], ["objekte","🏠","Objekte"], ["kontakte","👤","Kontakte"],
-  ["dokumente","📁","Dokumente"], ["inbox","📥","Inbox"], ["buchungen","💶","Buchungen"],
-  ["belegimport","📄","Belegimport"], ["weg","🏢","WEG"], ["nebenkosten","🧾","Nebenkosten"],
-  ["rendite","📈","Rendite & AfA"], ["steuer","📋","Steuer (Anlage V)"], ["bilanz","⚖️","Bilanz"], ["daten","💾","Daten & Einstellungen"],
+  ["dashboard","Dashboard"], ["objekte","Objekte"], ["kontakte","Kontakte"],
+  ["dokumente","Dokumente"], ["inbox","Inbox"], ["buchungen","Buchungen"],
+  ["belegimport","Belegimport"], ["weg","WEG"], ["nebenkosten","Nebenkosten"],
+  ["rendite","Rendite & AfA"], ["steuer","Steuer (Anlage V)"], ["bilanz","Bilanz"], ["daten","Daten & Einstellungen"],
 ];
+/* Strichsymbole, Raster 24, Strich 1,7. Ein Symbol je Seite, dazu ein paar für Knöpfe. */
+const SYMBOLE = {
+  dashboard:'<path d="M3 20h18M5 20v-9l4-3 4 3v9M13 20V6h6v14M8 14h2M8 17h2M16 10v0M16 14v0"/>',
+  objekte:'<path d="M3.5 11 12 4l8.5 7M6 9.5V20h12V9.5M10 20v-5h4v5"/>',
+  kontakte:'<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c.6-4 3.6-6 7.5-6s6.9 2 7.5 6"/>',
+  dokumente:'<path d="M3.5 18.5v-13h6l2 2.5h9v10.5z"/>',
+  inbox:'<path d="M4 13.5 6.5 5h11L20 13.5V19H4zM4 13.5h4.5l1.5 2.5h4l1.5-2.5H20"/>',
+  buchungen:'<path d="M17.5 6.5A7 7 0 1 0 17.5 17.5M4 10.5h9M4 13.5h8"/>',
+  belegimport:'<path d="M6 3.5h9l3.5 3.5v13.5H6zM12 10v7M9 14l3 3 3-3"/>',
+  weg:'<path d="M4 20V6h7v14M11 20V10h9v10M2.5 20h19M7 9.5h1M7 13h1M7 16.5h1M14 13.5h3M14 17h3"/>',
+  nebenkosten:'<path d="M12 3.5c3.5 4.200 5.5 7 5.5 10a5.5 5.5 0 0 1-11 0c0-3 2-5.8 5.5-10zM9.5 14a2.5 2.5 0 0 0 2.5 2.5"/>',
+  rendite:'<path d="M4 4v16h16M7.5 15.5l4-4.5 3 2.5 5-6.5M16 7h3.5v3.5"/>',
+  steuer:'<path d="M5.5 3.5h13v17h-13zM9 8h6M9 12h6M9 16h3"/>',
+  bilanz:'<path d="M12 4v16M8 20h8M5 7h14M5 7l-2.5 6.5h5zM19 7l-2.5 6.5h5z"/>',
+  daten:'<ellipse cx="12" cy="6" rx="7.5" ry="2.8"/><path d="M4.5 6v12c0 1.5 3.400 2.8 7.5 2.8s7.5-1.300 7.5-2.8V6M4.5 12c0 1.5 3.400 2.8 7.5 2.8s7.5-1.300 7.5-2.8"/>',
+  mehr:'<path d="M5.5 12h0M12 12h0M18.5 12h0" stroke-width="3"/>',
+  glocke:'<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4"/>',
+  schluessel:'<circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3.5M15 12v2.5"/>',
+  tuer:'<path d="M6 20.5v-17h12v17M3.5 20.5h17M14.5 12v1"/>',
+  zurueck:'<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>', weiter:'<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>',
+  haken:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+};
+const sym = n => `<svg class="sym" viewBox="0 0 24 24" aria-hidden="true">${SYMBOLE[n]||""}</svg>`;
 let seite = "dashboard";
 let auswahl = {};   // seitenspezifische Auswahl (z. B. gewähltes Objekt)
 
@@ -588,14 +710,14 @@ const FAB_AKTIONEN = {
   inbox: () => dokImport(true),
 };
 function navRendern(){
-  document.getElementById("navliste").innerHTML = SEITEN.map(([id,icon,titel]) =>
-    `<button class="nav ${seite===id?'aktiv':''}" onclick="zeige('${id}')">${icon} ${esc(titel)}</button>`).join("");
+  document.getElementById("navliste").innerHTML = SEITEN.map(([id,titel]) =>
+    `<button class="nav ${seite===id?'aktiv':''}" onclick="zeige('${id}')">${sym(id)}${esc(titel)}</button>`).join("");
   const bn = document.getElementById("bottomnav");
   if (bn){
     const haupt = SEITEN.filter(([id]) => HAUPT_MOBIL.includes(id));
-    bn.innerHTML = haupt.map(([id,icon,titel]) =>
-      `<button class="${seite===id?'aktiv':''}" onclick="zeige('${id}')"><span class="ico">${icon}</span>${esc(titel)}</button>`).join("") +
-      `<button class="${HAUPT_MOBIL.includes(seite)?'':'aktiv'}" onclick="mehrOeffnen()"><span class="ico">⋯</span>Mehr</button>`;
+    bn.innerHTML = haupt.map(([id,titel]) =>
+      `<button class="${seite===id?'aktiv':''}" onclick="zeige('${id}')"><span class="ico">${sym(id)}</span>${esc(titel)}</button>`).join("") +
+      `<button class="${HAUPT_MOBIL.includes(seite)?'':'aktiv'}" onclick="mehrOeffnen()"><span class="ico">${sym("mehr")}</span>Mehr</button>`;
   }
   const fab = document.getElementById("fab");
   if (fab){
@@ -608,8 +730,8 @@ function navRendern(){
 function mehrOeffnen(){
   const rest = SEITEN.filter(([id]) => !HAUPT_MOBIL.includes(id));
   const sheet = document.getElementById("mehrsheet");
-  sheet.innerHTML = rest.map(([id,icon,titel]) =>
-    `<button onclick="mehrSchliessen();zeige('${id}')"><span class="ico">${icon}</span>${esc(titel)}</button>`).join("");
+  sheet.innerHTML = rest.map(([id,titel]) =>
+    `<button onclick="mehrSchliessen();zeige('${id}')"><span class="ico">${sym(id)}</span>${esc(titel)}</button>`).join("");
   sheet.style.display = "grid";
   document.getElementById("abdunkler").style.display = "block";
 }
@@ -667,35 +789,139 @@ const auswahlFeld = (id,label,optionen,wert) => `<label for="${id}">${esc(label)
 
 /* ============ Seite: Dashboard ============ */
 let dashJahr = new Date().getFullYear(), dashMonat = new Date().getMonth()+1;
+let ringAlt = "";   // Ring nur bewegen, wenn sich Monat oder Wert ändert
+/* Stockwerk aus der Bezeichnung lesen, damit Fenster und Klingeln wie am Haus sitzen */
+function stockwerk(bez){
+  const t = String(bez||"").toLowerCase(), m = t.match(/(\d+)\s*\.?\s*(og|stock|etage)/);
+  return m ? +m[1] : /\bdg\b|dach/.test(t) ? 90 : /\bug\b|keller|souterrain/.test(t) ? -1 : 0;
+}
+const nachStockwerk = (a,b) => stockwerk(a.bezeichnung)-stockwerk(b.bezeichnung) || String(a.bezeichnung).localeCompare(String(b.bezeichnung),"de");
+/* Zustand jeder Wohneinheit eines Objekts im Monat: bezahlt, offen, ohne (vermietet, noch kein Soll) oder leer */
+function fensterZustand(objektId, jahr, monat, zeilen){
+  const von = `${jahr}-${String(monat).padStart(2,"0")}-01`, bis = von.slice(0,8)+String(new Date(jahr,monat,0).getDate()).padStart(2,"0");
+  return Z.wohneinheiten.filter(w=>w.objektId===objektId).sort(nachStockwerk).map(w=>{
+    const z = zeilen.filter(x=>x.sollBuchung.wohneinheitId===w.id);
+    const art = z.length ? (z.every(x=>x.bezahlt)?"bezahlt":"offen")
+      : Z.mietverhaeltnisse.some(m=>m.wohneinheitId===w.id && mvAktivAm(m,von,bis)) ? "ohne" : "leer";
+    return {w, art};
+  });
+}
+function fensterText(f){
+  if (!f.length) return "noch keine Einheiten";
+  const n = a => f.filter(x=>x.art===a).length;
+  return [[n("bezahlt"),"bezahlt"],[n("offen"),"offen"],[n("ohne"),"ohne Soll"],[n("leer"),"ohne Mieter"]].filter(x=>x[0]).map(x=>x.join(" ")).join(" · ");
+}
+const fensterSvg = (x,y,b,h,art) => `<rect class="hs-f ${art}" x="${x}" y="${y}" width="${b}" height="${h}" rx="2"/>`+
+  (art==="leer"||art==="fremd"?"":`<path class="hs-k" d="M${x+b/2} ${y}v${h}M${x} ${y+h/2}h${b}"/>`);
+/* Fassade je Objektart: Giebelhaus, Mietshaus mit einem Fenster je Einheit, Wohnung im größeren Haus */
+function hausSvg(o, fenster){
+  const arten = fenster.map(f=>f.art), svg = (b,h,t) => `<svg viewBox="0 0 ${b} ${h}" aria-hidden="true">${t}</svg>`;
+  if (o.typ==="Einfamilienhaus"){
+    const p = [[27,66],[73,66],[73,98],[50,40]];
+    return svg(122,130,`<path class="hs-schatten" d="M20 58 66 20l46 38v72H20z"/><path class="hs-wand" d="M14 58 57 22l43 36v72H14z"/>
+      <path class="hs-dach" d="M57 12 4 56l5 7 48-40 48 40 5-7z"/><path class="hs-tuer" d="M28 130v-27h15v27z"/>`+
+      p.map(([x,y],i)=>fensterSvg(x,y,14,17,arten[i]||(arten.length?arten[0]:"leer"))).join(""));
+  }
+  const wohnung = o.typ==="Eigentumswohnung", max = 15;
+  let reihe = arten.slice(0,max);
+  const sp = wohnung ? 3 : reihe.length>8 ? 3 : 2;
+  if (wohnung){   // eigene Einheit im zweiten Stock, der Rest gehört anderen
+    const eigene = reihe.length ? reihe : ["leer"]; reihe = Array(Math.max(9,eigene.length+3)).fill("fremd"); eigene.forEach((a,i)=>reihe[4+i]=a);
+  }
+  if (!reihe.length) reihe = ["leer","leer"];
+  const zl = Math.ceil(reihe.length/sp), b = sp*25+13, h = zl*26+34, x0 = 6, y0 = 12;
+  return svg(b+20, y0+h, `<path class="hs-schatten" d="M${x0+7} ${y0+2}h${b}v${h}h-${b}z"/><path class="hs-wand" d="M${x0} ${y0}h${b}v${h}h-${b}z"/>
+    <path class="hs-dach" d="${wohnung?`M${x0-3} ${y0-4}h${b+6}v6h-${b+6}z`:`M${x0-5} ${y0+2} ${x0+9} ${y0-11}h${b-18}l14 13z`}"/><path class="hs-tuer" d="M${x0+b/2-7} ${y0+h}v-19h14v19z"/>`+
+    reihe.map((a,i)=>fensterSvg(x0+10+(i%sp)*25, y0+h-26-26*(Math.floor(i/sp)+1)+3, 18, 18, a)).join(""));
+}
+function hausKnopf(o, fenster){
+  return `<button class="haus" onclick="auswahl.objektId='${o.id}';zeige('objekte')">${hausSvg(o,fenster)}<span class="boden"></span>
+    <b>${esc(o.bezeichnung)}</b><small>${esc(fensterText(fenster))}${fenster.length>15?" · Bild zeigt 15":""}</small></button>`;
+}
+const HAUS_NEU = `<button class="haus" onclick="objektDialog()"><svg viewBox="0 0 122 130" aria-hidden="true"><path class="hs-neu" d="M14 128V56L57 20l43 36v72z"/><path class="hs-plus" d="M57 68v28M43 82h28"/></svg><span class="boden"></span><b>Neues Objekt</b><small>anlegen</small></button>`;
+const FENSTER_ZEICHEN = `<div class="zeichen">${[["bezahlt","bezahlt"],["offen","offen"],["ohne","noch kein Soll"],["leer","ohne Mieter"]].map(([a,t])=>`<span><svg viewBox="-1 -1 14 17" aria-hidden="true"><rect class="hs-f ${a}" width="12" height="15" rx="2"/></svg>${t}</span>`).join("")}</div>`;
+
+/* Was als Nächstes zu tun ist – nur aus vorhandenen Daten abgeleitet */
+function anstehendes(jahresWerte){
+  const h = heute(), j = +h.slice(0,4), mAkt = +h.slice(5,7), liste = [];
+  const tage = iso => Math.round((new Date(iso+"T00:00")-new Date(h+"T00:00"))/864e5);
+  if (dashJahr<=j) jahresWerte.forEach(w=>{
+    const vorbei = dashJahr<j || w.monat<mAkt;
+    if (vorbei && w.soll>w.ist) liste.push({eilt:true, bild:"buchungen", t:`${euro(w.soll-w.ist)} offen aus ${monatName(dashJahr,w.monat)}`, u:"Monat öffnen", tat:`dashMonat=${w.monat};rendern()`});
+  });
+  for (const w of Z.wohneinheiten){
+    const mvs = Z.mietverhaeltnisse.filter(m=>m.wohneinheitId===w.id), wo = `${objektName(w.objektId)}, ${w.bezeichnung}`;
+    const folgt = mvs.filter(m=>m.mietbeginn>h).sort((a,b)=>a.mietbeginn.localeCompare(b.mietbeginn))[0];
+    const jetzt = mvs.find(m=>mvAktivAm(m,h,h)), auf = `auswahl.objektId='${w.objektId}';zeige('objekte')`;
+    if (jetzt?.mietende && tage(jetzt.mietende)<=90)
+      liste.push({eilt:!folgt, bild:"tuer", t:`Auszug ${kontaktName(jetzt.mieterId)} am ${datumDE(jetzt.mietende)}`, u:wo+(folgt?` · danach ${kontaktName(folgt.mieterId)}`:" · noch kein Nachmieter"), tat:auf});
+    if (!jetzt) liste.push(folgt ? {bild:"schluessel", t:`Einzug ${kontaktName(folgt.mieterId)} am ${datumDE(folgt.mietbeginn)}`, u:wo, tat:auf}
+      : {bild:"schluessel", t:`${w.bezeichnung} ist ohne Mieter`, u:objektName(w.objektId), tat:auf});
+  }
+  /* § 556 Abs. 3 BGB: Abrechnung spätestens zwölf Monate nach Ende des Zeitraums. Hier fürs Kalenderjahr gerechnet. */
+  const v = j-1, faellig = Z.objekte.filter(o=>{
+    const wes = Z.wohneinheiten.filter(w=>w.objektId===o.id).map(w=>w.id);
+    return Z.mietverhaeltnisse.some(m=>wes.includes(m.wohneinheitId) && mvAktivAm(m,v+"-01-01",v+"-12-31") && ((m.nkVorauszahlungCent||0)+(m.heizkostenVorauszahlungCent||0))>0)
+      && !Z.nkAbrechnungen.some(a=>a.objektId===o.id && (a.zeitraumBis||"").startsWith(String(v)) && a.status!=="Entwurf");
+  });
+  if (faellig.length) liste.push({eilt:tage(j+"-12-31")<=60, bild:"nebenkosten", t:`Nebenkosten ${v} abrechnen bis 31.12.${j}`,
+    u:faellig.map(o=>o.bezeichnung).join(", ")+" · Frist gilt bei Abrechnung nach Kalenderjahr", tat:`auswahl.nkObjektId='${faellig[0].id}';delete auswahl.nkAbrId;zeige('nebenkosten')`});
+  const neu = Z.dokumente.filter(d=>d.inInbox).length;
+  if (neu) liste.push({bild:"inbox", t:`${neu} ${neu===1?"Dokument":"Dokumente"} in der Inbox`, u:"Prüfen und zuordnen", tat:"zeige('inbox')"});
+  return liste.sort((a,b)=>(b.eilt?1:0)-(a.eilt?1:0));
+}
+let anstehendAlle = false;
+function monatBlaettern(n){
+  const d = new Date(dashJahr, dashMonat-1+n, 1); dashJahr = d.getFullYear(); dashMonat = d.getMonth()+1; rendern();
+}
+function klingelTafeln(zeilen){
+  return Z.objekte.map(o=>{
+    const hier = zeilen.filter(z=>z.sollBuchung.objektId===o.id)
+      .sort((a,b)=>{ const x=weName(a.sollBuchung.wohneinheitId), y=weName(b.sollBuchung.wohneinheitId); return stockwerk(y)-stockwerk(x) || x.localeCompare(y,"de"); });
+    return !hier.length ? "" : `<div class="tafel"><h4>${esc(o.bezeichnung)}</h4>${hier.map(z=>`<div class="schild ${z.bezahlt?"ok":""}">
+      <div class="wer"><b>${esc(kontaktName(z.sollBuchung.kontaktId)||"Ohne Namen")}</b><small>${esc(weName(z.sollBuchung.wohneinheitId))}</small></div>
+      <div class="geld">${z.bezahlt?euro(z.istCent):`<span class="rot">${euro(z.offenCent)} offen</span>`}<small>${z.bezahlt?"eingegangen":z.istCent>0?`${euro(z.istCent)} von ${euro(z.sollCent)}`:`Soll ${euro(z.sollCent)}`}</small></div>
+      <div class="tat">${z.bezahlt?`<span class="da">${sym("haken")}bezahlt</span>`:
+        `<button class="klingel" onclick="eingangDialog('${z.sollBuchung.id}')"><span class="knopf">${sym("glocke")}</span>Eingang bestätigen</button>`}</div></div>`).join("")}</div>`;
+  }).join("");
+}
 function rDashboard(){
-  const zeilen = mietStatus(dashJahr, dashMonat);
-  const soll = zeilen.reduce((a,z)=>a+z.sollCent,0), ist = zeilen.reduce((a,z)=>a+z.istCent,0);
-  const offen = zeilen.filter(z=>!z.bezahlt);
-  const mon = [...Array(12)].map((_,i)=>[String(i+1), new Date(2000,i,1).toLocaleDateString("de-DE",{month:"long"})]);
-  const jahre = [...Array(6)].map((_,i)=>{const j=new Date().getFullYear()-3+i; return [String(j),String(j)];});
-  return `<h2>Dashboard — Soll/Ist-Mietabgleich</h2>
+  const zeilen = mietStatus(dashJahr, dashMonat), monat = monatName(dashJahr,dashMonat);
+  const soll = zeilen.reduce((a,z)=>a+z.sollCent,0), ist = zeilen.reduce((a,z)=>a+z.istCent,0), offenSumme = zeilen.reduce((a,z)=>a+Math.max(0,z.offenCent),0);
+  const bezahlt = zeilen.filter(z=>z.bezahlt).length, anteil = soll>0 ? Math.min(100, Math.floor((soll-offenSumme)/soll*100)) : 0;
+  if (!Z.objekte.length) return `<h2>Dashboard</h2><div class="karte"><div class="kk"><h3>Mit dem ersten Haus anfangen</h3></div>
+    <div class="strasse">${HAUS_NEU}</div><p class="hinweis" style="margin-top:14px">Danach die Mieter unter „Kontakte“ anlegen und im Objekt Wohneinheiten mit Mietverhältnissen eintragen. Dann zeigt diese Seite jeden Monat, wer bezahlt hat.</p></div>`;
+  const werte = [...Array(12)].map((_,i)=>{ const z = mietStatus(dashJahr,i+1); return {monat:i+1, soll:z.reduce((a,x)=>a+x.sollCent,0), ist:z.reduce((a,x)=>a+Math.min(x.istCent,x.sollCent),0)}; });
+  const hoch = Math.max(1,...werte.map(w=>w.soll));
+  const jAkt = new Date().getFullYear(), jahre = [...new Set([dashJahr,...[...Array(6)].map((_,i)=>jAkt-3+i)])].sort();
+  const marke = [dashJahr,dashMonat,anteil].join(), neu = marke!==ringAlt; ringAlt = marke;
+  const todo = anstehendes(werte), kurz = anstehendAlle ? todo : todo.slice(0,5);
+  return `<h2>Dashboard</h2>
   <div class="werkzeuge">
-    <select style="width:auto" onchange="dashMonat=+this.value;rendern()">${mon.map(([v,t])=>`<option value="${v}" ${+v===dashMonat?"selected":""}>${t}</option>`).join("")}</select>
-    <select style="width:auto" onchange="dashJahr=+this.value;rendern()">${jahre.map(([v,t])=>`<option value="${v}" ${+v===dashJahr?"selected":""}>${t}</option>`).join("")}</select>
-    <button class="primaer" onclick="aktionSollErzeugen()">Soll-Buchungen erzeugen</button>
-    <button onclick="kontoimportStarten()">Kontoauszug importieren (CSV) …</button>
+    <div class="monat"><button aria-label="Vorheriger Monat" onclick="monatBlaettern(-1)">${sym("zurueck")}</button><b>${esc(monat)}</b><button aria-label="Nächster Monat" onclick="monatBlaettern(1)">${sym("weiter")}</button></div>
+    <button class="${zeilen.length?"":"primaer"}" onclick="aktionSollErzeugen()">Soll-Buchungen erzeugen</button>
+    <button class="${offenSumme>0?"primaer":""}" onclick="kontoimportStarten()">Kontoauszug importieren (CSV) …</button>
   </div>
-  <div class="kennzahlen">
-    <div class="kennzahl"><div class="label">Soll ${esc(monatName(dashJahr,dashMonat))}</div><div class="wert">${euro(soll)}</div></div>
-    <div class="kennzahl"><div class="label">Eingegangen</div><div class="wert gruen">${euro(ist)}</div></div>
-    <div class="kennzahl"><div class="label">Offen</div><div class="wert ${soll-ist>0?'rot':''}">${euro(soll-ist)}</div></div>
-    <div class="kennzahl"><div class="label">Status</div><div class="wert">${zeilen.length-offen.length} von ${zeilen.length} bezahlt</div></div>
-  </div>
-  <div class="karte">${zeilen.length===0 ? `<div class="leer">Keine Soll-Buchungen für ${esc(monatName(dashJahr,dashMonat))}. Erst Mietverhältnisse anlegen, dann „Soll-Buchungen erzeugen".</div>` :
-  `<table><tr><th>Objekt</th><th>Einheit</th><th>Mieter</th><th class="r">Soll</th><th class="r">Ist</th><th class="r">Offen</th><th>Status</th><th></th></tr>
-  ${zeilen.map(z=>`<tr>
-    <td>${esc(objektName(z.sollBuchung.objektId))}</td><td>${esc(weName(z.sollBuchung.wohneinheitId))}</td>
-    <td>${esc(kontaktName(z.sollBuchung.kontaktId))}</td>
-    <td class="r">${euro(z.sollCent)}</td><td class="r">${euro(z.istCent)}</td>
-    <td class="r">${z.offenCent>0?`<span class="rot">${euro(z.offenCent)}</span>`:euro(0)}</td>
-    <td>${z.bezahlt?'<span class="pille ok">✓ bezahlt</span>':'<span class="pille warn">offen</span>'}</td>
-    <td>${z.bezahlt?"":`<button class="klein" onclick="eingangDialog('${z.sollBuchung.id}')">Eingang bestätigen</button>`}</td>
-  </tr>`).join("")}</table>`}</div>`;
+  <div class="ueber">
+    <div class="spalte">
+      <section class="karte o3"><div class="kk"><h3>Meine Objekte</h3></div>
+        <div class="strasse">${Z.objekte.map(o=>hausKnopf(o,fensterZustand(o.id,dashJahr,dashMonat,zeilen))).join("")}${HAUS_NEU}</div>${FENSTER_ZEICHEN}</section>
+      <section class="karte o4"><div class="kk"><h3>Mieten im ${esc(monat)}</h3></div>
+        ${zeilen.length ? klingelTafeln(zeilen) : `<div class="leer">Keine Soll-Buchungen für ${esc(monat)}. Erst Mietverhältnisse anlegen, dann „Soll-Buchungen erzeugen“.</div>`}</section>
+    </div>
+    <div class="spalte">
+      <section class="eingang o1" aria-label="Mieteingang ${esc(monat)}">
+        <div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54"/>${anteil?`<circle class="w ${neu?"neu":""}" cx="60" cy="60" r="54" pathLength="100" stroke-dasharray="${anteil} 100"/>`:""}</svg><span><b>${anteil} %</b>eingegangen</span></div>
+        <dl><div class="gross"><dt>Offen</dt><dd>${euro(offenSumme)}</dd></div><div><dt>Eingegangen</dt><dd>${euro(ist)}</dd></div><div><dt>Soll, ${bezahlt} von ${zeilen.length} bezahlt</dt><dd>${euro(soll)}</dd></div></dl></section>
+      <section class="karte o2"><div class="kk"><h3>Anstehend</h3></div>
+        ${!todo.length?'<div class="hinweis">Nichts offen.</div>':`<div class="anstehend">${kurz.map(x=>`<button class="${x.eilt?"eilt":""}" onclick="${esc(x.tat)}"><span class="bild">${sym(x.bild)}</span><span><b>${esc(x.t)}</b><small>${esc(x.u)}</small></span>${sym("weiter")}</button>`).join("")}</div>
+        ${todo.length>5?`<button class="klein" style="margin-top:8px" onclick="anstehendAlle=!anstehendAlle;rendern()">${anstehendAlle?"Weniger zeigen":`Alle ${todo.length} zeigen`}</button>`:""}`}</section>
+      <section class="karte o5"><div class="kk"><h3>Mietjahr</h3><select aria-label="Jahr" style="width:auto" onchange="dashJahr=+this.value;rendern()">${jahre.map(j=>`<option value="${j}" ${j===dashJahr?"selected":""}>${j}</option>`).join("")}</select></div>
+        <div class="mietjahr">${werte.map(w=>{ const n = new Date(2000,w.monat-1,1);
+          return `<button aria-pressed="${w.monat===dashMonat}" aria-label="${esc(monatName(dashJahr,w.monat))}: ${w.soll?`${euro(w.ist)} von ${euro(w.soll)}`:"keine Soll-Buchungen"}" title="${w.soll?`${euro(w.ist)} von ${euro(w.soll)}`:"keine Soll-Buchungen"}" onclick="dashMonat=${w.monat};rendern()">
+            <span class="s">${w.soll?`<i class="${w.ist>=w.soll?"voll":""}" style="height:${Math.max(8,w.soll/hoch*100)}%"><em style="height:${w.ist/w.soll*100}%"></em></i>`:'<i class="nix"></i>'}</span>${n.toLocaleDateString("de-DE",{month:"short"}).slice(0,3)}</button>`; }).join("")}</div></section>
+    </div>
+  </div>`;
 }
 function aktionSollErzeugen(){
   const r = sollErzeugen(dashJahr, dashMonat);
@@ -854,16 +1080,14 @@ function kontaktLoeschen(id){
 function rObjekte(){
   const o = byId(Z.objekte, auswahl.objektId);
   if (o) return rObjektDetail(o);
+  const h = heute(), zeilen = mietStatus(+h.slice(0,4), +h.slice(5,7));
   return `<h2>Objekte</h2>
   <div class="werkzeuge"><button class="primaer" onclick="objektDialog()">Neues Objekt …</button></div>
-  <div class="karte">${!Z.objekte.length?'<div class="leer">Noch keine Objekte.</div>':
-  `<table><tr><th>Bezeichnung</th><th>Typ</th><th>Adresse</th><th class="r">Wohnfläche</th><th class="r">Einheiten</th><th></th></tr>
-  ${Z.objekte.map(x=>`<tr class="klick" onclick="auswahl.objektId='${x.id}';rendern()">
-    <td><b>${esc(x.bezeichnung)}</b></td><td>${esc(x.typ)}</td><td>${esc(adresseText(x.adresse))}</td>
-    <td class="r">${(x.gesamtWohnflaeche||0).toLocaleString("de-DE")} m²</td>
-    <td class="r">${Z.wohneinheiten.filter(w=>w.objektId===x.id).length}</td>
-    <td><button class="klein gefahr" onclick="event.stopPropagation();objektLoeschen('${x.id}')">Löschen</button></td>
-  </tr>`).join("")}</table>`}</div>`;
+  ${!Z.objekte.length?'<div class="karte"><div class="leer">Noch keine Objekte.</div></div>':
+  `<div class="objekte">${Z.objekte.map(x=>{ const n = Z.wohneinheiten.filter(w=>w.objektId===x.id).length;
+    return `<div class="karte">${hausKnopf(x, fensterZustand(x.id, +h.slice(0,4), +h.slice(5,7), zeilen))}
+    <div class="fuss"><span>${esc(x.typ)}<br>${adresseText(x.adresse)?esc(adresseText(x.adresse))+"<br>":""}${(x.gesamtWohnflaeche||0).toLocaleString("de-DE")} m² · ${n} ${n===1?"Einheit":"Einheiten"}</span>
+    <button class="klein gefahr" onclick="objektLoeschen('${x.id}')">Löschen</button></div></div>`; }).join("")}</div>${FENSTER_ZEICHEN.replace('class="zeichen"','class="zeichen karte"')}`}`;
 }
 function rObjektDetail(o){
   const wes = Z.wohneinheiten.filter(w=>w.objektId===o.id);
@@ -883,12 +1107,12 @@ function rObjektDetail(o){
   ${!wes.length?'<div class="leer">Keine Wohneinheiten.</div>':wes.map(w=>{
     const mvs = Z.mietverhaeltnisse.filter(m=>m.wohneinheitId===w.id).sort((a,b)=>(b.mietbeginn||"").localeCompare(a.mietbeginn||""));
     return `<div style="border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:10px">
-      <div style="display:flex;gap:10px;align-items:center">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
         <b>${esc(w.bezeichnung)}</b><span class="muted">${(w.wohnflaeche||0).toLocaleString("de-DE")} m² · ${w.zimmeranzahl||"?"} Zi.</span>
         <span class="sp" style="flex:1"></span>
         <button class="klein" onclick="zaehlerDialog('${w.id}')">Zähler${(w.zaehler||[]).length?" ("+w.zaehler.length+")":""}</button>
         <button class="klein" onclick="weDialog('${o.id}','${w.id}')">Bearbeiten</button>
-        <button class="klein" onclick="mvDialog('${w.id}')">+ Mietverhältnis</button>
+        <button class="klein schluessel" onclick="mvDialog('${w.id}')">Mietverhältnis anlegen</button>
         <button class="klein gefahr" onclick="weLoeschen('${w.id}')">Löschen</button></div>
       ${mvs.length?`<table style="margin-top:8px"><tr><th>Mieter</th><th>Zeitraum</th><th class="r">Kalt</th><th class="r">Garage</th><th class="r">NK-VZ</th><th class="r">Heiz-VZ</th><th class="r">Gesamt</th><th class="r">Pers.</th><th></th></tr>
       ${mvs.map(m=>`<tr ${m.mietende&&m.mietende<heute()?'class="muted"':''}>
