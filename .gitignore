@@ -1,0 +1,9 @@
+# Nur auf diesem Rechner
+CLAUDE.local.md
+.claude/settings.local.json
+*.local.md
+
+# Bestandsdaten und Belege: Das Repo ist öffentlich
+immotool-daten*.json
+*.csv
+*.pdf

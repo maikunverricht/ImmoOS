@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": ["Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(node .claude/hooks/pruefe-html.mjs:*)"],
+    "ask": ["Bash(git push:*)"],
+    "deny": ["Read(./**/immotool-daten*.json)"]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/pruefe-html.mjs\"" }]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/schuetze-daten.mjs\"" }]
+      }
+    ]
+  }
+}
