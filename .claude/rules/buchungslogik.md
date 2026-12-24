@@ -11,3 +11,6 @@ paths:
 - **Bilanz und Steuer rechnen nur mit Ist-Buchungen.**
 - Eine abgeschlossene Nebenkostenabrechnung wird nicht mehr geändert.
 - Zuführungen zur Erhaltungsrücklage nur nachrichtlich zeigen, nicht als Werbungskosten abziehen.
+- **Nebenkosten, Vorauszahlungen:** abgezogen wird nur, was gezahlt wurde, und zwar für die Monate des Zeitraums (`nkVorauszahlungen`). Änderungen der Vorauszahlung stehen mit Datum in `mieterhoehungen`, nie rückwirkend überschreiben.
+- **Nebenkosten, Direktzuordnung:** Kosten trägt nur die Wohneinheit aus der Buchung. Kosten ohne Wohneinheit werden nicht umgelegt, sondern gemeldet.
+- **Nebenkosten, Abschluss:** Nachzahlung und Guthaben sind Soll-Buchungen (`quelle:"Nebenkosten"`), Guthaben negativ. Erst die bestätigte Zahlung wird Ist. Nicht gezahlte Vorauszahlungen werden aus den Miet-Soll-Buchungen ausgebucht (`nkAusgebucht`), sonst stünden sie doppelt offen.

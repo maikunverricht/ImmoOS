@@ -78,6 +78,9 @@ iframe.vorschau,img.vorschau{width:100%;height:60vh;border:1px solid var(--line)
   #druckbereich table{font-size:11.5px} #druckbereich th,#druckbereich td{border-bottom:1px solid #999;padding:3px 6px}
 }
 #druckbereich{display:none}
+#druckbereich .r{text-align:right} #druckbereich h3{font-size:13px;margin:14px 0 4px}
+#druckbereich .absender{font-size:10px;margin:0 0 6mm} #druckbereich .anschrift{min-height:24mm;margin:0}
+#druckbereich th{color:#000;text-transform:none;letter-spacing:0} #druckbereich tr,#druckbereich h3{break-inside:avoid;break-after:auto}
 .pille{display:inline-block;border-radius:20px;padding:2px 10px;font-size:12px;font-weight:600}
 .pille.ok{background:rgba(21,128,61,.14);color:var(--gruen)}
 .pille.warn{background:rgba(161,98,7,.16);color:var(--gelb)}
@@ -591,7 +594,16 @@ function garagenmieteAm(mv, datumIso){
     if (e.gueltigAb <= datumIso && e.neueGaragenmieteCent!=null) g = e.neueGaragenmieteCent;
   return g;
 }
-const warmmieteAm = (mv, datumIso) => kaltmieteAm(mv, datumIso)+(mv.nkVorauszahlungCent||0)+(mv.heizkostenVorauszahlungCent||0);
+/* Vorauszahlungen zum Stichtag. Anpassungen gelten erst ab ihrem Datum, nicht rückwirkend. */
+function vorauszahlungAm(mv, datumIso, anfang, neu){
+  let v = mv[anfang]||0;
+  for (const e of [...(mv.mieterhoehungen||[])].sort((a,b)=>a.gueltigAb.localeCompare(b.gueltigAb)))
+    if (e.gueltigAb <= datumIso && e[neu]!=null) v = e[neu];
+  return v;
+}
+const nkVzAm = (mv, datumIso) => vorauszahlungAm(mv, datumIso, "nkVorauszahlungCent", "neueNkVzCent");
+const hzVzAm = (mv, datumIso) => vorauszahlungAm(mv, datumIso, "heizkostenVorauszahlungCent", "neueHzVzCent");
+const warmmieteAm = (mv, datumIso) => kaltmieteAm(mv, datumIso)+nkVzAm(mv, datumIso)+hzVzAm(mv, datumIso);
 const warmmiete = mv => warmmieteAm(mv, heute());
 /* Gesamtmiete = Warmmiete + Garagen-/Stellplatzmiete (steuerlich getrennt verbucht) */
 const gesamtmieteAm = (mv, datumIso) => warmmieteAm(mv, datumIso)+garagenmieteAm(mv, datumIso);
@@ -611,7 +623,7 @@ function sollErzeugen(jahr, monat){
     Z.buchungen.push({id:uid(), datum:von, objektId:we.objektId, wohneinheitId:we.id,
       kostenartId:"miete", betragCent:betrag,
       garagenAnteilCent:Math.min(garagenmieteAm(mv, von), betrag),
-      nkVzAnteilCent:mv.nkVorauszahlungCent||0, hzVzAnteilCent:mv.heizkostenVorauszahlungCent||0,
+      nkVzAnteilCent:nkVzAm(mv, von), hzVzAnteilCent:hzVzAm(mv, von),
       bezeichnung:`Soll Miete ${jahr}-${String(monat).padStart(2,"0")} – ${we.bezeichnung}`,
       quelle:"SollStellung", quellenReferenzId:mv.id, kontaktId:mv.mieterId, istSoll:true, istAusgleichVonId:null});
     erzeugt++;
@@ -629,6 +641,7 @@ function mietStatus(jahr, monat){
 }
 function eingangBestaetigen(sollId, betragCent, datumIso){
   const s = byId(Z.buchungen, sollId); if(!s||!s.istSoll) return;
+  if (s.quelle==="Nebenkosten") return nkSaldoZahlen(s, betragCent, datumIso);
   const istBuchungen = Z.buchungen.filter(b=>b.istAusgleichVonId===sollId&&!b.istSoll);
   const bereits = istBuchungen.reduce((a,b)=>a+b.betragCent,0);
   const offen = (betragCent ?? (s.betragCent-bereits));
@@ -653,15 +666,24 @@ function eingangBestaetigen(sollId, betragCent, datumIso){
   if (rest>0) neu(s.kostenartId, rest, "Mieteingang (Ist) zu ");
   geaendert();
 }
+/* Offener Rest einer Soll-Buchung ohne Vorzeichen. Guthaben sind negative Soll-Buchungen. */
+const sollOffen = s => Math.max(0, Math.abs(s.betragCent) - Math.abs(Z.buchungen.filter(b=>!b.istSoll&&b.istAusgleichVonId===s.id).reduce((a,b)=>a+b.betragCent,0)));
+/* Nachzahlung oder Guthaben einer Nebenkostenabrechnung: erst die Zahlung ist eine Ist-Buchung (§ 11 EStG) */
+function nkSaldoZahlen(s, betragCent, datumIso){
+  const betrag = Math.min(betragCent ?? sollOffen(s), sollOffen(s)); if (betrag<=0) return;
+  Z.buchungen.push({id:uid(), datum:datumIso||heute(), objektId:s.objektId, wohneinheitId:s.wohneinheitId,
+    kostenartId:s.kostenartId, betragCent:s.betragCent<0?-betrag:betrag, bezeichnung:s.bezeichnung+" (gezahlt)",
+    quelle:"Nebenkosten", quellenReferenzId:s.quellenReferenzId, kontaktId:s.kontaktId, istSoll:false, istAusgleichVonId:s.id});
+  geaendert();
+}
 function eingangDialog(sollId){
   const s = byId(Z.buchungen, sollId); if(!s||!s.istSoll) return;
-  const bereits = Z.buchungen.filter(b=>b.istAusgleichVonId===sollId&&!b.istSoll).reduce((a,b)=>a+b.betragCent,0);
-  const offen = s.betragCent-bereits;
-  modal("Mieteingang bestätigen", `
+  const offen = sollOffen(s), aus = s.betragCent<0;
+  modal(aus?"Auszahlung bestätigen":s.quelle==="Nebenkosten"?"Nachzahlung bestätigen":"Mieteingang bestätigen", `
     <p class="hinweis">${esc(s.bezeichnung)} — offen: <b>${euro(offen)}</b></p>
     <div class="zeile"><div>${feld("ei_datum","Zahldatum laut Kontoauszug *",heute(),"date")}</div><div>${feldG("ei_betrag","Betrag",offen)}</div></div>
     <p class="hinweis">Zuflussprinzip: Für die Steuer zählt das tatsächliche Zahldatum — beim Jahreswechsel entscheidend für das Steuerjahr.</p>`,
-    "Eingang buchen", () => {
+    aus?"Auszahlung buchen":"Eingang buchen", () => {
       const betrag = parseEuro(F("ei_betrag"));
       if (!F("ei_datum") || betrag==null || betrag<=0){ alert("Zahldatum und Betrag angeben."); return false; }
       eingangBestaetigen(sollId, Math.min(betrag, offen), F("ei_datum"));
@@ -861,11 +883,16 @@ function anstehendes(jahresWerte){
   /* § 556 Abs. 3 BGB: Abrechnung spätestens zwölf Monate nach Ende des Zeitraums. Hier fürs Kalenderjahr gerechnet. */
   const v = j-1, faellig = Z.objekte.filter(o=>{
     const wes = Z.wohneinheiten.filter(w=>w.objektId===o.id).map(w=>w.id);
-    return Z.mietverhaeltnisse.some(m=>wes.includes(m.wohneinheitId) && mvAktivAm(m,v+"-01-01",v+"-12-31") && ((m.nkVorauszahlungCent||0)+(m.heizkostenVorauszahlungCent||0))>0)
+    return Z.mietverhaeltnisse.some(m=>wes.includes(m.wohneinheitId) && mvAktivAm(m,v+"-01-01",v+"-12-31") && (nkVzAm(m,v+"-12-31")+hzVzAm(m,v+"-12-31"))>0)
       && !Z.nkAbrechnungen.some(a=>a.objektId===o.id && (a.zeitraumBis||"").startsWith(String(v)) && a.status!=="Entwurf");
   });
   if (faellig.length) liste.push({eilt:tage(j+"-12-31")<=60, bild:"nebenkosten", t:`Nebenkosten ${v} abrechnen bis 31.12.${j}`,
     u:faellig.map(o=>o.bezeichnung).join(", ")+" · Frist gilt bei Abrechnung nach Kalenderjahr", tat:`auswahl.nkObjektId='${faellig[0].id}';delete auswahl.nkAbrId;zeige('nebenkosten')`});
+  for (const s of Z.buchungen.filter(b=>b.istSoll && b.quelle==="Nebenkosten")){
+    const offen = sollOffen(s), abr = Z.nkAbrechnungen.find(a=>(a.mieterAbrechnungen||[]).some(m=>m.id===s.quellenReferenzId)); if (!offen || !abr) continue;
+    liste.push({eilt:!!abr.zahlbarBis && abr.zahlbarBis<h, bild:"nebenkosten", t:`${s.betragCent<0?"Guthaben":"Nachzahlung"} ${euro(offen)} offen: ${kontaktName(s.kontaktId)}`,
+      u:`${objektName(s.objektId)}, Nebenkosten ${abr.zeitraumVon.slice(0,4)}${abr.zahlbarBis?" · fällig am "+datumDE(abr.zahlbarBis):""}`, tat:`auswahl.nkObjektId='${abr.objektId}';auswahl.nkAbrId='${abr.id}';zeige('nebenkosten')`});
+  }
   const neu = Z.dokumente.filter(d=>d.inInbox).length;
   if (neu) liste.push({bild:"inbox", t:`${neu} ${neu===1?"Dokument":"Dokumente"} in der Inbox`, u:"Prüfen und zuordnen", tat:"zeige('inbox')"});
   return liste.sort((a,b)=>(b.eilt?1:0)-(a.eilt?1:0));
@@ -977,7 +1004,7 @@ function datumParsen(s){
 }
 function kontoVorschlaege(zeilen){
   // offene Soll-Buchungen
-  const soll = Z.buchungen.filter(b=>b.istSoll && b.quelle==="SollStellung");
+  const soll = Z.buchungen.filter(b=>b.istSoll && (b.quelle==="SollStellung" || (b.quelle==="Nebenkosten" && b.betragCent>0)));
   const offene = soll.map(s=>{
     const ist = Z.buchungen.filter(b=>!b.istSoll&&b.istAusgleichVonId===s.id).reduce((a,b)=>a+b.betragCent,0);
     return {s, offen:s.betragCent-ist};
@@ -1118,8 +1145,8 @@ function rObjektDetail(o){
       ${mvs.map(m=>`<tr ${m.mietende&&m.mietende<heute()?'class="muted"':''}>
         <td>${esc(kontaktName(m.mieterId))}</td>
         <td>${datumDE(m.mietbeginn)} – ${m.mietende?datumDE(m.mietende):"offen"}</td>
-        <td class="r">${euro(kaltmieteAm(m,heute()))}${(m.mieterhoehungen||[]).length?' <span class="chip" title="Mietanpassungen erfasst">↑'+m.mieterhoehungen.length+'</span>':''}</td><td class="r">${garagenmieteAm(m,heute())?euro(garagenmieteAm(m,heute())):"—"}</td><td class="r">${euro(m.nkVorauszahlungCent||0)}</td>
-        <td class="r">${euro(m.heizkostenVorauszahlungCent||0)}</td><td class="r"><b>${euro(gesamtmiete(m))}</b></td>
+        <td class="r">${euro(kaltmieteAm(m,heute()))}${(m.mieterhoehungen||[]).length?' <span class="chip" title="Mietanpassungen erfasst">↑'+m.mieterhoehungen.length+'</span>':''}</td><td class="r">${garagenmieteAm(m,heute())?euro(garagenmieteAm(m,heute())):"—"}</td><td class="r">${euro(nkVzAm(m,heute()))}</td>
+        <td class="r">${euro(hzVzAm(m,heute()))}</td><td class="r"><b>${euro(gesamtmiete(m))}</b></td>
         <td class="r">${m.personenzahl||1}</td>
         <td style="white-space:nowrap"><button class="klein" onclick="mietErhDialog('${m.id}')">Miete ↑</button>
         <button class="klein" onclick="mvDialog('${w.id}','${m.id}')">Bearb.</button>
@@ -1301,6 +1328,7 @@ function mvDialog(weId, id){
     <div class="zeile"><div>${feldG("mv_kalt","Kaltmiete",m.kaltmieteCent)}</div><div>${feldG("mv_garage","Garagen-/Stellplatzmiete",m.garagenmieteCent)}</div></div>
     <div class="zeile"><div>${feldG("mv_nk","NK-Vorauszahlung",m.nkVorauszahlungCent)}</div><div>${feldG("mv_hz","Heizkosten-VZ",m.heizkostenVorauszahlungCent)}</div></div>
     <div class="zeile"><div>${feldG("mv_kaution","Kaution (optional)",m.kautionCent)}</div><div>${feld("mv_pers","Personen",m.personenzahl,"number")}</div></div>
+    ${(m.mieterhoehungen||[]).length?'<p class="hinweis">Miete und Vorauszahlungen hier sind die Beträge zu Mietbeginn. Spätere Änderungen stehen unter „Miete ↑“.</p>':""}
     <p class="hinweis">Die Garagen-/Stellplatzmiete wird bei Soll-Stellung und Zahlungseingang automatisch als eigene Einnahmeart getrennt verbucht (steuerlicher Ausweis, z. B. Anlage V).</p>`,
     "Speichern", () => {
       if (!F("mv_von")){ alert("Mietbeginn angeben."); return false; }
@@ -1321,9 +1349,10 @@ function mietErhDialog(mvId){
   modal("Mietanpassungen — "+kontaktName(mv.mieterId), `
     <p class="hinweis">Ausgangs-Kaltmiete: ${euro(mv.kaltmieteCent||0)} ab ${datumDE(mv.mietbeginn)} · aktuell gültig: <b>${euro(kaltmieteAm(mv,heute()))}</b>
     · Garage/Stellplatz aktuell: <b>${euro(garagenmieteAm(mv,heute()))}</b></p>
-    ${liste.length?`<table><tr><th>Gültig ab</th><th class="r">Kaltmiete</th><th class="r">Garage</th><th>Grund</th><th></th></tr>
+    ${liste.length?`<table><tr><th>Gültig ab</th><th class="r">Kaltmiete</th><th class="r">Garage</th><th class="r">NK-VZ</th><th class="r">Heiz-VZ</th><th>Grund</th><th></th></tr>
       ${liste.map(e=>`<tr><td>${datumDE(e.gueltigAb)}</td><td class="r">${e.neueKaltmieteCent!=null?euro(e.neueKaltmieteCent):"—"}</td>
-      <td class="r">${e.neueGaragenmieteCent!=null?euro(e.neueGaragenmieteCent):"—"}</td><td>${esc(e.grund||"")}</td>
+      <td class="r">${e.neueGaragenmieteCent!=null?euro(e.neueGaragenmieteCent):"—"}</td>
+      <td class="r">${e.neueNkVzCent!=null?euro(e.neueNkVzCent):"—"}</td><td class="r">${e.neueHzVzCent!=null?euro(e.neueHzVzCent):"—"}</td><td>${esc(e.grund||"")}</td>
       <td><button class="klein gefahr" onclick="mietErhLoeschen('${mvId}','${e.id}')">×</button></td></tr>`).join("")}</table>`
       :'<p class="hinweis">Noch keine Anpassung erfasst.</p>'}
     <h3>Neue Anpassung</h3>
@@ -1398,7 +1427,7 @@ function buchungDialog(id, vorbelegung){
       const betrag = parseEuro(F("b_betrag"));
       if (betrag==null){ alert("Betrag angeben."); return false; }
       const ka = byId(Z.kostenarten, F("b_ka"));
-      const vz = ka?.istEinnahme ? 1 : -1;
+      const vz = id && b.quelle==="Nebenkosten" && F("b_ka")===b.kostenartId ? Math.sign(b.betragCent)||1 : ka?.istEinnahme ? 1 : -1;
       const ziel = id ? b : {id:uid(), quelle:"Manuell"};
       Object.assign(ziel,{objektId:F("b_obj"), wohneinheitId:F("b_we")||null, kostenartId:F("b_ka"),
         datum:F("b_datum")||heute(), betragCent:Math.abs(betrag)*vz, bezeichnung:F("b_bez")||ka?.bezeichnung||"", istSoll:FC("b_soll")});
@@ -1684,9 +1713,9 @@ function rNebenkosten(){
   <div class="werkzeuge">
     <select style="width:auto" onchange="auswahl.nkObjektId=this.value;delete auswahl.nkAbrId;rendern()">
       ${Z.objekte.map(o=>`<option value="${o.id}" ${o.id===objId?"selected":""}>${esc(o.bezeichnung)}</option>`).join("")}</select>
-    <button class="primaer" onclick="nkEntwurfDialog('${objId}')">Neue Abrechnung (Entwurf aus Buchungen) …</button>
+    <button class="${abr?"":"primaer"}" onclick="nkEntwurfDialog('${objId}')">Neue Abrechnung (Entwurf aus Buchungen) …</button>
   </div>
-  <div class="split">
+  <div class="split" style="flex-direction:column;align-items:stretch">
     <div class="links karte">${!abrs.length?'<div class="leer">Keine Abrechnung für dieses Objekt.</div>':
     `<table><tr><th>Zeitraum</th><th class="r">Positionen</th><th>Status</th><th></th></tr>
     ${abrs.map(a=>`<tr class="klick ${abr&&a.id===abr.id?'gewaehlt':''}" onclick="auswahl.nkAbrId='${a.id}';rendern()">
@@ -1697,34 +1726,103 @@ function rNebenkosten(){
     <div class="rechts">${abr?nkDetail(abr):'<div class="karte"><div class="leer">Abrechnung links auswählen.</div></div>'}</div>
   </div>`;
 }
+/* Kostenanteil eines Mieters nach Abzug des CO₂-Anteils, den der Vermieter trägt */
+const nkAnteil = m => m.anteile.reduce((x,t)=>x+t.anteilCent,0)-(m.co2GutschriftCent||0);
+const nkSollVon = m => Z.buchungen.find(b=>b.istSoll && b.quelle==="Nebenkosten" && b.quellenReferenzId===m.id);
+function nkZahlung(m){
+  const s = nkSollVon(m); if (!s) return "—";
+  return sollOffen(s) ? `<button class="klein" onclick="eingangDialog('${s.id}')">${s.betragCent<0?"Auszahlung":"Eingang"} bestätigen</button>` : '<span class="gruen">✓ bezahlt</span>';
+}
+function nkWarnungen(a){
+  const w = [];
+  for (const p of a.positionen.filter(p=>p.verteilerschluessel==="Direktzuordnung")){
+    const rest = p.gesamtbetragCent-Object.values(nkDirekt(a,p)).reduce((x,c)=>x+c,0);
+    if (rest>0) w.push(`${p.bezeichnung}: ${euro(rest)} sind keiner Wohneinheit zugeordnet und werden nicht umgelegt. Unter „Buchungen“ die Wohneinheit eintragen und neu berechnen.`);
+    if (rest<0) w.push(`${p.bezeichnung}: Die Buchungen wurden seit dem Entwurf geändert. Bitte einen neuen Entwurf anlegen.`);
+  }
+  for (const m of a.mieterAbrechnungen||[]){
+    if (m.vzFehlMonate) w.push(`${m.mieterName}: Für ${m.vzFehlMonate} ${m.vzFehlMonate===1?"Monat":"Monate"} ist keine Miete erfasst. Die Vorauszahlungen sind deshalb vermutlich zu niedrig. Soll-Buchungen und Eingänge nachtragen oder den Betrag über „Ändern“ eintragen.`);
+  }
+  const ohneStand = (a.mieterAbrechnungen||[]).filter(m=>m.verbrauchFehlt).map(m=>m.mieterName);
+  if (ohneStand.length) w.push(`Zählerstände unvollständig, der Verbrauch ist nach Fläche verteilt: ${ohneStand.join(", ")}.`);
+  if (a.co2?.kostenCent && !a.positionen.some(p=>NK_HEIZUNG.includes(p.betrKvNummer))) w.push("CO₂-Kosten sind eingetragen, aber es gibt keine Heizkosten in dieser Abrechnung.");
+  return w;
+}
 function nkDetail(a){
+  const entwurf = a.status==="Entwurf", fertig = !!a.mieterAbrechnungen?.length, warn = entwurf&&fertig ? nkWarnungen(a) : [];
   return `<div class="karte"><h3 style="margin-top:0">Positionen (${datumDE(a.zeitraumVon)} – ${datumDE(a.zeitraumBis)})</h3>
     ${!a.positionen.length?'<div class="hinweis">Keine umlagefähigen Buchungen im Zeitraum gefunden.</div>':
     `<table><tr><th>Position</th><th class="r">Gesamt</th><th>Verteilerschlüssel</th></tr>
     ${a.positionen.map(p=>`<tr><td>${esc(p.bezeichnung)}${p.betrKvNummer?` <span class="muted">(BetrKV ${p.betrKvNummer})</span>`:""}</td>
       <td class="r">${euro(p.gesamtbetragCent)}</td>
-      <td><select onchange="nkPosVs('${a.id}','${p.id}',this.value)" ${a.status!=="Entwurf"?"disabled":""}>
+      <td><select onchange="nkPosVs('${a.id}','${p.id}',this.value)" ${!entwurf?"disabled":""}>
         ${VERTEILER.map(([v,t])=>`<option value="${v}" ${p.verteilerschluessel===v?"selected":""}>${t}</option>`).join("")}</select>
-        ${p.verteilerschluessel==="Verbrauch"?`<select style="margin-top:3px" onchange="nkPosGrund('${a.id}','${p.id}',this.value)" ${a.status!=="Entwurf"?"disabled":""}>
+        ${p.verteilerschluessel==="Verbrauch"?`<select style="margin-top:3px" onchange="nkPosGrund('${a.id}','${p.id}',this.value)" ${!entwurf?"disabled":""}>
           ${[30,40,50].map(g=>`<option value="${g}" ${(p.grundanteilProzent??30)===g?"selected":""}>${g} % Grundkosten / ${100-g} % Verbrauch</option>`).join("")}</select>`:""}</td></tr>`).join("")}</table>
-    <p class="hinweis">Verbrauch nutzt die Zählerstände der Wohneinheiten (Objekte → Zähler); fehlen Stände, wird ersatzweise nach Wohnfläche verteilt.</p>`}
+    <p class="hinweis">Verbrauch nutzt die Zählerstände der Wohneinheiten (Objekte → Zähler); fehlen Stände, wird ersatzweise nach Wohnfläche verteilt. Direktzuordnung belastet nur die Wohneinheit, die in der Buchung steht.</p>`}
     <div class="werkzeuge" style="margin-top:10px">
-      ${a.status==="Entwurf"?`<button class="primaer" onclick="nkVerteilen('${a.id}')">Verteilung berechnen</button>`:""}
-      ${a.mieterAbrechnungen?.length?`<button onclick="nkDrucken('${a.id}')">🖨 Abrechnungen drucken (PDF)</button>`:""}
-      ${a.status==="Entwurf"&&a.mieterAbrechnungen?.length?`<button onclick="nkAbschliessen('${a.id}')">Salden verbuchen &amp; abschließen</button>`:""}
+      ${entwurf?`<button class="${fertig?"":"primaer"}" onclick="nkVerteilen('${a.id}')">${fertig?"Neu berechnen":"Verteilung berechnen"}</button>
+      <button onclick="nkBriefDialog('${a.id}')">Angaben zum Brief …</button>`:""}
+      ${fertig?`<button class="${entwurf?"primaer":""}" onclick="nkDrucken('${a.id}')">Briefe drucken (PDF)</button>`:""}
+      ${entwurf&&fertig?`<button onclick="nkAbschliessen('${a.id}')">Abrechnung abschließen</button>`:""}
     </div>
-    ${a.mieterAbrechnungen?.length?`<h3>Mieter-Abrechnungen</h3>
-    <table><tr><th>Einheit</th><th>Mieter</th><th>Nutzungszeitraum</th><th class="r">Kostenanteil</th><th class="r">Vorauszahlungen</th><th class="r">Saldo</th><th></th></tr>
-    ${a.mieterAbrechnungen.map(m=>{
-      const anteil = m.anteile.reduce((x,t)=>x+t.anteilCent,0);
-      return `<tr><td>${esc(weName(m.wohneinheitId))}</td><td>${esc(m.mieterName)}${m.verbrauchFehlt?' <span class="gelb" title="Zählerstände unvollständig — Verbrauchspositionen nach Fläche verteilt">⚠</span>':""}</td>
+    ${warn.length?`<div class="hinweis"><b class="rot">Vor dem Verschicken prüfen</b><ul style="margin:4px 0 0;padding-left:18px">${warn.map(t=>`<li>${esc(t)}</li>`).join("")}</ul></div>`:""}
+    ${fertig?`<h3>Mieter-Abrechnungen</h3>
+    <table><tr><th>Einheit</th><th>Mieter</th><th>Nutzungszeitraum</th><th class="r">Kostenanteil</th><th class="r">Gezahlte VZ</th><th class="r">Saldo</th><th>${entwurf?"VZ":"Zahlung"}</th></tr>
+    ${a.mieterAbrechnungen.map(m=>`<tr><td>${esc(weName(m.wohneinheitId))}</td><td>${esc(m.mieterName)}</td>
       <td>${m.nutzungVon?datumDE(m.nutzungVon)+" – "+datumDE(m.nutzungBis):"—"}</td>
-      <td class="r">${euro(anteil)}</td><td class="r">${euro(m.vorauszahlungenCent)}</td>
+      <td class="r">${euro(nkAnteil(m))}</td>
+      <td class="r">${euro(m.vorauszahlungenCent)}${m.vzManuell?'<div class="muted">von Hand</div>':m.vzSollCent!=null&&m.vzSollCent!==m.vorauszahlungenCent?`<div class="muted">vereinbart ${euro(m.vzSollCent)}</div>`:""}</td>
       <td class="r">${m.saldoCent>=0?`<span class="gruen">${euro(m.saldoCent)} Guthaben</span>`:`<span class="rot">${euro(-m.saldoCent)} Nachzahlung</span>`}</td>
-      <td><button class="klein" onclick="vzAnpassenDialog('${a.id}','${m.id}')">VZ anpassen …</button></td></tr>`;
-    }).join("")}</table>`:""}
+      <td><span style="display:flex;gap:6px;flex-wrap:wrap;min-width:0">${entwurf&&m.mvId?`<button class="klein" style="white-space:nowrap" onclick="nkVzDialog('${a.id}','${m.id}')">Ändern …</button> `:entwurf?"":nkZahlung(m)+" "}<button class="klein" style="white-space:nowrap" onclick="vzAnpassenDialog('${a.id}','${m.id}')">Künftige VZ …</button></span></td></tr>`).join("")}</table>`:""}
   </div>`;
 }
+function nkVzDialog(abrId, maId){
+  const a = byId(Z.nkAbrechnungen,abrId), m = byId(a?.mieterAbrechnungen||[],maId); if(!m||a.status!=="Entwurf") return;
+  modal("Gezahlte Vorauszahlungen: "+m.mieterName, `
+    <p class="hinweis">Aus den Buchungen: <b>${euro(m.vzGebuchtCent||0)}</b>${m.vzSollCent!=null?` · vereinbart: ${euro(m.vzSollCent)}`:""}. Nur ändern, wenn Zahlungen in der App fehlen.</p>
+    ${feldG("nv_betrag","Tatsächlich gezahlt (leer = aus den Buchungen)",m.vzManuell?m.vorauszahlungenCent:null)}`,
+    "Übernehmen", () => {
+      const v = parseEuro(F("nv_betrag"));
+      if (F("nv_betrag") && (v==null || v<0)){ alert("Gültigen Betrag angeben."); return false; }
+      a.vzManuell ||= {};
+      if (v==null) delete a.vzManuell[m.mvId]; else a.vzManuell[m.mvId] = v;
+      nkVerteilen(abrId);
+    });
+}
+/* Angaben, die nur für den Brief gebraucht werden */
+const NK_35A = [["","nicht begünstigt"],["Dienst","Haushaltsnahe Dienstleistung"],["Handwerk","Handwerkerleistung"]];
+const nk35aVorschlag = nr => [8,9,10,14].includes(nr) ? "Dienst" : [7,12].includes(nr) ? "Handwerk" : "";
+function nkBriefDialog(abrId){
+  const a = byId(Z.nkAbrechnungen,abrId); if(!a||a.status!=="Entwurf") return;
+  const c = a.co2||{}, zahl = v => v==null?"":String(v).replace(".",","), num = id => { const v = parseFloat(F(id).replace(/\.(?=\d{3}(\D|$))/g,"").replace(",",".")); return isNaN(v)?null:v; };
+  const flaeche = Z.wohneinheiten.filter(w=>w.objektId===a.objektId).reduce((x,w)=>x+(w.wohnflaeche||0),0);
+  modal("Angaben zum Brief", `
+    <div class="zeile"><div>${feld("br_datum","Briefdatum",a.briefdatum||heute(),"date")}</div><div>${feld("br_bis","Zahlbar bis",a.zahlbarBis||tagPlus(a.briefdatum||heute(),30),"date")}</div></div>
+    <p class="hinweis">Absender und Bankverbindung stehen unter „Daten &amp; Einstellungen“.</p>
+    <h3>CO₂-Kosten der Heizung</h3>
+    <p class="hinweis">Die Werte stehen auf der Rechnung des Energieversorgers. Den Vermieteranteil berechnet die App nach dem Stufenmodell für Wohngebäude. Leer lassen, wenn der Messdienst den Anteil schon abgezogen hat; dann seine Aufstellung dem Brief beilegen.</p>
+    <div class="zeile"><div>${feldG("br_co2k","CO₂-Kosten",c.kostenCent)}</div><div>${feld("br_co2kg","CO₂-Ausstoß (kg)",zahl(c.kg))}</div></div>
+    <div class="zeile"><div>${feld("br_kwh","Energiegehalt (kWh)",zahl(c.kwh))}</div><div>${feld("br_ef","Emissionsfaktor (kg/kWh)",zahl(c.faktor))}</div></div>
+    ${feld("br_m2","Beheizte Wohnfläche (m²)",zahl(c.flaeche??flaeche))}
+    <h3>Arbeitskosten für die Steuer des Mieters</h3>
+    <p class="hinweis">§ 35a EStG: nur Arbeits-, Fahrt- und Maschinenkosten eintragen, die per Überweisung bezahlt wurden. Material zählt nicht.</p>
+    ${a.positionen.map((p,i)=>`<div class="zeile"><div>${auswahlFeld("br_art"+i,p.bezeichnung,NK_35A,p.art35a??nk35aVorschlag(p.betrKvNummer))}</div><div style="flex:0 0 150px">${feldG("br_arb"+i,"Arbeitskosten",p.arbeit35aCent)}</div></div>`).join("")}`,
+    "Speichern", () => {
+      const kosten = parseEuro(F("br_co2k")), kwh = num("br_kwh"), faktor = num("br_ef"), m2 = num("br_m2");
+      const kg = num("br_co2kg") ?? (kwh&&faktor ? Math.round(kwh*faktor*10)/10 : null);
+      if ((kosten||kg) && !(kosten>0 && kg>0 && m2>0)){ alert("Für den CO₂-Anteil werden Kosten, Ausstoß und Wohnfläche gebraucht."); return false; }
+      if (!F("br_datum") || !F("br_bis") || F("br_bis")<F("br_datum")){ alert("Das Zahlungsziel muss nach dem Briefdatum liegen."); return false; }
+      const zuViel = a.positionen.find((p,i)=>(parseEuro(F("br_arb"+i))||0)>p.gesamtbetragCent);
+      if (zuViel){ alert(zuViel.bezeichnung+": Die Arbeitskosten sind höher als die Gesamtkosten."); return false; }
+      a.briefdatum = F("br_datum"); a.zahlbarBis = F("br_bis");
+      a.co2 = kosten ? {kostenCent:kosten, kg, kwh, faktor, flaeche:m2} : null;
+      a.positionen.forEach((p,i)=>{ p.art35a = F("br_art"+i); p.arbeit35aCent = p.art35a ? Math.abs(parseEuro(F("br_arb"+i))||0) : 0; });
+      nkGeaendert(a);
+    });
+}
+/* Eine schon berechnete Verteilung nach jeder Änderung mitziehen, sonst passen Brief und Eingaben nicht zusammen */
+function nkGeaendert(a){ if (a.mieterAbrechnungen?.length) nkVerteilen(a.id); else { geaendert(); rendern(); } }
 function nkEntwurfDialog(objektId){
   const j = new Date().getFullYear()-1;
   modal("Neue NK-Abrechnung", `
@@ -1752,14 +1850,20 @@ function nkEntwurfDialog(objektId){
 }
 function nkPosVs(abrId, posId, wert){
   const p = byId(byId(Z.nkAbrechnungen,abrId)?.positionen||[],posId);
-  if (p){ p.verteilerschluessel = wert; geaendert(); }
+  if (p){ p.verteilerschluessel = wert; nkGeaendert(byId(Z.nkAbrechnungen,abrId)); }
 }
 function nkPosGrund(abrId, posId, wert){
   const p = byId(byId(Z.nkAbrechnungen,abrId)?.positionen||[],posId);
-  if (p){ p.grundanteilProzent = +wert; geaendert(); }
+  if (p){ p.grundanteilProzent = +wert; nkGeaendert(byId(Z.nkAbrechnungen,abrId)); }
 }
 function nkLoeschen(id){
-  if (!confirm("Abrechnung löschen?")) return;
+  const a = byId(Z.nkAbrechnungen,id), zu = a && a.status!=="Entwurf"; if(!a) return;
+  if (!confirm(zu?"Abgeschlossene Abrechnung löschen? Offene Nachzahlungen und Guthaben daraus entfallen, bereits gebuchte Zahlungen bleiben.":"Abrechnung löschen?")) return;
+  const ids = new Set((a.mieterAbrechnungen||[]).map(m=>m.id));
+  Z.buchungen = Z.buchungen.filter(b=>!(b.istSoll && b.quelle==="Nebenkosten" && ids.has(b.quellenReferenzId)));
+  for (const s of Z.buchungen) if (s.nkAusgebucht?.abrId===id){   // in der Abrechnung verrechnete Vorauszahlungen wieder offen stellen
+    s.betragCent += s.nkAusgebucht.nk+s.nkAusgebucht.hz; s.nkVzAnteilCent += s.nkAusgebucht.nk; s.hzVzAnteilCent += s.nkAusgebucht.hz; delete s.nkAusgebucht;
+  }
   Z.nkAbrechnungen = Z.nkAbrechnungen.filter(a=>a.id!==id);
   if (auswahl.nkAbrId===id) delete auswahl.nkAbrId;
   geaendert(); rendern();
@@ -1770,8 +1874,42 @@ function monateAktiv(mv, von, bis){
   if (ende < start) return 0;
   return (ende.getFullYear()-start.getFullYear())*12 + (ende.getMonth()-start.getMonth()) + 1;
 }
+const tagPlus = (iso, n) => { const d = new Date(iso+"T12:00:00Z"); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); };
+/* Direktzuordnung: Kosten je Wohneinheit aus den Buchungen der Position. Hat das Objekt nur eine Einheit, trägt sie alles. */
+function nkDirekt(a, p){
+  const wes = Z.wohneinheiten.filter(w=>w.objektId===a.objektId), je = {};
+  if (wes.length===1) return {[wes[0].id]:p.gesamtbetragCent};
+  for (const id of p.buchungsIds||[]){ const b = byId(Z.buchungen,id); if (b?.wohneinheitId) je[b.wohneinheitId] = (je[b.wohneinheitId]||0)-b.betragCent; }
+  return je;
+}
+/* Tatsächlich gezahlte Vorauszahlungen. Es zählt der Monat, für den gezahlt wurde: die Dezembermiete gehört auch dann
+   in die Abrechnung, wenn sie erst im Januar kam. Von Hand gebuchte Vorauszahlungen zählen nach Datum. */
+function nkVorauszahlungen(mv, we, von, bis){
+  const istVz = b => !b.istSoll && (b.kostenartId==="nkvz"||b.kostenartId==="hzvz");
+  const soll = Z.buchungen.filter(b=>b.istSoll && b.quelle==="SollStellung" && b.quellenReferenzId===mv.id && b.datum.slice(0,7)>=von.slice(0,7) && b.datum<=bis && b.nkVzAnteilCent!=null);
+  const ids = new Set(soll.map(s=>s.id));
+  const ausSoll = Z.buchungen.filter(b=>istVz(b) && ids.has(b.istAusgleichVonId));
+  const vonHand = Z.buchungen.filter(b=>istVz(b) && !b.istAusgleichVonId && b.quelle!=="Nebenkosten" && b.quelle!=="SollStellung"
+    && b.wohneinheitId===we.id && b.datum>=von && b.datum<=bis);
+  const summe = l => l.reduce((x,b)=>x+b.betragCent,0);
+  const monate = new Set(soll.map(s=>s.datum.slice(0,7)));
+  let vereinbart = 0, fehl = 0;
+  for (let [j,m] = von.split("-").map(Number); `${j}-${String(m).padStart(2,"0")}`<=bis.slice(0,7); m===12?(j++,m=1):m++){
+    const tag = `${j}-${String(m).padStart(2,"0")}-01`, s = soll.find(s=>s.datum.slice(0,7)===tag.slice(0,7));
+    const v = s ? (s.nkVzAnteilCent||0)+(s.hzVzAnteilCent||0)+(s.nkAusgebucht?s.nkAusgebucht.nk+s.nkAusgebucht.hz:0) : nkVzAm(mv,tag)+hzVzAm(mv,tag);
+    vereinbart += v; if (v && !monate.has(tag.slice(0,7))) fehl++;
+  }
+  return {gezahlt:summe(ausSoll)+summe(vonHand), vereinbart, fehl:vonHand.length?0:fehl, soll};
+}
+/* CO₂-Kosten: Anteil des Vermieters nach kg CO₂ je m² Wohnfläche und Jahr (Anlage zum CO2KostAufG, Wohngebäude) */
+const NK_HEIZUNG = [4,5,6];
+const CO2_STUFEN = [[12,0],[17,10],[22,20],[27,30],[32,40],[37,50],[42,60],[47,70],[52,80],[Infinity,95]];
+function co2Aufteilung(c, tage){
+  const wert = c.kg/c.flaeche/(tage>=365?1:tage/365), prozentV = CO2_STUFEN.find(([bis])=>wert<bis)[1];
+  return {wert, prozentV, vermieterCent:Math.round(c.kostenCent*prozentV/100)};
+}
 function nkVerteilen(abrId){
-  const a = byId(Z.nkAbrechnungen,abrId); if(!a) return;
+  const a = byId(Z.nkAbrechnungen,abrId); if(!a||a.status!=="Entwurf") return;
   const wes = Z.wohneinheiten.filter(w=>w.objektId===a.objektId);
   const gesamtFlaeche = wes.reduce((x,w)=>x+(w.wohnflaeche||0),0);
   const tageGesamt = (new Date(a.zeitraumBis)-new Date(a.zeitraumVon))/864e5 + 1;
@@ -1784,12 +1922,16 @@ function nkVerteilen(abrId){
       const bis = (mv.mietende && mv.mietende < a.zeitraumBis) ? mv.mietende : a.zeitraumBis;
       const tage = (new Date(bis)-new Date(von))/864e5 + 1;
       if (tage<=0) continue;
-      segmente.push({we, mv, von, bis, zeitanteil: tage/tageGesamt});
+      segmente.push({we, mv, von, bis, tage, zeitanteil: tage/tageGesamt});
     }
   }
   const personenGewichtet = segmente.reduce((x,s)=>x+(s.mv.personenzahl||1)*s.zeitanteil,0);
-  const segmenteJeWe = {};
-  for (const s of segmente) segmenteJeWe[s.we.id] = (segmenteJeWe[s.we.id]||0)+1;
+  const personentage = segmente.reduce((x,s)=>x+(s.mv.personenzahl||1)*s.tage,0);
+  const zahl = v => v.toLocaleString("de-DE",{maximumFractionDigits:2});
+  const direkt = Object.fromEntries(a.positionen.filter(p=>p.verteilerschluessel==="Direktzuordnung").map(p=>[p.id,nkDirekt(a,p)]));
+  const heizGesamt = a.positionen.filter(p=>NK_HEIZUNG.includes(p.betrKvNummer)).reduce((x,p)=>x+p.gesamtbetragCent,0);
+  const co2 = a.co2?.kostenCent && heizGesamt>0 ? co2Aufteilung(a.co2, tageGesamt) : null;
+  a.co2Ergebnis = co2;
 
   // Verbrauch je WE und Zählertyp (über den gesamten Abrechnungszeitraum)
   const verbrauchCache = {};
@@ -1801,27 +1943,24 @@ function nkVerteilen(abrId){
 
   a.mieterAbrechnungen = [];
   for (const seg of segmente){
-    const {we, mv, von, bis, zeitanteil} = seg;
-    // Vorauszahlungen: explizit gebuchte VZ nur, wenn die WE genau ein Segment hat (sonst nicht zuordenbar)
-    let vz = ((mv.nkVorauszahlungCent||0)+(mv.heizkostenVorauszahlungCent||0)) * monateAktiv(mv, a.zeitraumVon, a.zeitraumBis);
-    if (segmenteJeWe[we.id]===1){
-      const gebucht = Z.buchungen.filter(b=>b.objektId===a.objektId && b.wohneinheitId===we.id && !b.istSoll
-        && b.datum>=a.zeitraumVon && b.datum<=a.zeitraumBis && (b.kostenartId==="nkvz"||b.kostenartId==="hzvz")
-        && b.quelle!=="SollStellung")   // automatisch gesplittete Mieteingänge nicht doppelt zählen — VZ-Ansatz bleibt die Soll-Pauschale
-        .reduce((x,b)=>x+b.betragCent,0);
-      if (gebucht>0) vz = gebucht;
-    }
+    const {we, mv, von, bis, tage, zeitanteil} = seg;
+    const zahlung = nkVorauszahlungen(mv, we, von, bis), vonHand = a.vzManuell?.[mv.id];
+    const vz = vonHand ?? zahlung.gezahlt;
+    const zeitText = tage<tageGesamt ? `, ${tage} von ${tageGesamt} Tagen` : "";
     let verbrauchFehlt = false;
     const flaechenFaktor = gesamtFlaeche>0 ? (we.wohnflaeche||0)/gesamtFlaeche : 0;
     const anteile = a.positionen.map(p=>{
-      let faktor;
+      let faktor, text = `Wohnfläche ${zahl(we.wohnflaeche||0)} von ${zahl(gesamtFlaeche)} m²${zeitText}`;
       switch (p.verteilerschluessel){
         case "Personenzahl":
-          faktor = personenGewichtet>0 ? ((mv.personenzahl||1)*zeitanteil)/personenGewichtet : 0; break;
+          faktor = personenGewichtet>0 ? ((mv.personenzahl||1)*zeitanteil)/personenGewichtet : 0;
+          text = `Personen, ${(mv.personenzahl||1)*tage} von ${personentage} Personentagen`; break;
         case "Wohneinheiten":
-          faktor = wes.length>0 ? (1/wes.length)*zeitanteil : 0; break;
+          faktor = wes.length>0 ? (1/wes.length)*zeitanteil : 0;
+          text = `Wohneinheiten, 1 von ${wes.length}${zeitText}`; break;
         case "Direktzuordnung":
-          faktor = zeitanteil; break;
+          faktor = p.gesamtbetragCent ? (direkt[p.id][we.id]||0)/p.gesamtbetragCent*zeitanteil : 0;
+          text = "Direkt zugeordnet"+zeitText; break;
         case "Verbrauch": {
           const typ = zaehlerTypFuerKostenart(p.betrKvNummer);
           const eigen = typ ? verbrauchWE(we,typ) : null;
@@ -1830,6 +1969,7 @@ function nkVerteilen(abrId){
           if (typ && alleDa && summe>0){
             const grund = (p.grundanteilProzent ?? 30)/100;   // HeizkostenV: 30 % Grundkosten nach Fläche, 70 % Verbrauch
             faktor = grund*flaechenFaktor*zeitanteil + (1-grund)*(eigen/summe)*zeitanteil;
+            text = `${zahl(grund*100)} % ${text}; ${zahl(100-grund*100)} % Verbrauch ${zahl(eigen)} von ${zahl(summe)}`;
           } else {
             faktor = flaechenFaktor*zeitanteil;               // Rückfall ohne vollständige Zählerdaten
             verbrauchFehlt = true;
@@ -1840,10 +1980,14 @@ function nkVerteilen(abrId){
           faktor = flaechenFaktor*zeitanteil;
       }
       return {id:uid(), nkPositionId:p.id, bezeichnung:p.bezeichnung, gesamtkostenCent:p.gesamtbetragCent,
-        anteilCent:Math.round(p.gesamtbetragCent*faktor), anteilsfaktor:faktor};
+        anteilCent:Math.round(p.gesamtbetragCent*faktor), anteilsfaktor:faktor, schluesselText:text,
+        art35a:p.arbeit35aCent?p.art35a:"", arbeit35aCent:Math.round((p.arbeit35aCent||0)*faktor)};
     });
-    const gesamtanteil = anteile.reduce((x,t)=>x+t.anteilCent,0);
-    a.mieterAbrechnungen.push({id:uid(), wohneinheitId:we.id, mieterId:mv.mieterId,
+    const heizAnteil = anteile.filter((t,i)=>NK_HEIZUNG.includes(a.positionen[i].betrKvNummer)).reduce((x,t)=>x+t.anteilCent,0);
+    const co2Gutschrift = co2 ? Math.round(co2.vermieterCent*heizAnteil/heizGesamt) : 0;
+    const gesamtanteil = anteile.reduce((x,t)=>x+t.anteilCent,0)-co2Gutschrift;
+    a.mieterAbrechnungen.push({id:uid(), mvId:mv.id, co2GutschriftCent:co2Gutschrift, co2KostenCent:co2?Math.round(a.co2.kostenCent*heizAnteil/heizGesamt):0,
+      vzGebuchtCent:zahlung.gezahlt, vzSollCent:zahlung.vereinbart, vzManuell:vonHand!=null, vzFehlMonate:vonHand!=null?0:zahlung.fehl, wohneinheitId:we.id, mieterId:mv.mieterId,
       mieterName:kontaktName(mv.mieterId), nutzungVon:von, nutzungBis:bis,
       anteile, vorauszahlungenCent:vz, saldoCent:vz-gesamtanteil, verbrauchFehlt});
   }
@@ -1852,14 +1996,28 @@ function nkVerteilen(abrId){
 function nkAbschliessen(abrId){
   const a = byId(Z.nkAbrechnungen,abrId);
   if (!a || a.status!=="Entwurf" || !a.mieterAbrechnungen?.length) return;
-  if (!confirm("Salden als Buchungen anlegen und Abrechnung abschließen? Danach ist sie nicht mehr änderbar.")) return;
+  const stand = () => JSON.stringify(a.mieterAbrechnungen.map(m=>[m.mvId,m.nutzungVon,m.nutzungBis,m.anteile.map(t=>t.anteilCent),m.co2GutschriftCent,m.vorauszahlungenCent]));
+  const vorher = stand(); nkVerteilen(abrId);
+  if (stand()!==vorher) return alert("Seit der letzten Berechnung haben sich Buchungen, Zähler oder Mietverhältnisse geändert. Die Abrechnung ist jetzt neu berechnet. Bitte prüfen und dann erneut abschließen.");
+  const warn = nkWarnungen(a);
+  if (!confirm((warn.length?"Es gibt noch offene Hinweise:\n\n"+warn.join("\n")+"\n\n":"")+"Abrechnung abschließen? Danach ist sie nicht mehr änderbar. Nachzahlungen und Guthaben stehen dann als offen, bis du die Zahlung bestätigst.")) return;
+  a.briefdatum ||= heute(); a.zahlbarBis ||= tagPlus(a.briefdatum,30);
   const jahr = a.zeitraumVon.slice(0,4);
   for (const m of a.mieterAbrechnungen){
+    /* Nicht gezahlte Vorauszahlungen stecken jetzt im Saldo. In der Miete bleiben sie nicht zusätzlich offen. */
+    const mv = byId(Z.mietverhaeltnisse,m.mvId), we = byId(Z.wohneinheiten,m.wohneinheitId);
+    if (mv && we && !m.vzManuell) for (const s of nkVorauszahlungen(mv,we,m.nutzungVon,m.nutzungBis).soll){
+      if (!sollOffen(s)) continue;
+      const gezahlt = ka => Z.buchungen.filter(b=>!b.istSoll&&b.istAusgleichVonId===s.id&&b.kostenartId===ka).reduce((x,b)=>x+b.betragCent,0);
+      const nk = Math.max(0,(s.nkVzAnteilCent||0)-gezahlt("nkvz")), hz = Math.max(0,(s.hzVzAnteilCent||0)-gezahlt("hzvz"));
+      if (!nk && !hz) continue;
+      s.betragCent -= nk+hz; s.nkVzAnteilCent = (s.nkVzAnteilCent||0)-nk; s.hzVzAnteilCent = (s.hzVzAnteilCent||0)-hz; s.nkAusgebucht = {abrId, nk, hz};
+    }
     if (!m.saldoCent) continue;
-    Z.buchungen.push({id:uid(), datum:heute(), objektId:a.objektId, wohneinheitId:m.wohneinheitId,
+    Z.buchungen.push({id:uid(), datum:a.briefdatum, objektId:a.objektId, wohneinheitId:m.wohneinheitId,
       kostenartId:"nkvz", betragCent:-m.saldoCent,
-      bezeichnung:`NK-Abrechnung ${jahr}: ${m.saldoCent>0?"Guthaben-Auszahlung":"Nachzahlung"} ${m.mieterName}`,
-      kontaktId:m.mieterId||null, quelle:"Nebenkosten", istSoll:false, istAusgleichVonId:null});
+      bezeichnung:`NK-Abrechnung ${jahr}: ${m.saldoCent>0?"Guthaben":"Nachzahlung"} ${m.mieterName}`,
+      kontaktId:m.mieterId||null, quelle:"Nebenkosten", quellenReferenzId:m.id, istSoll:true, istAusgleichVonId:null});
   }
   a.status = "Abgeschlossen";
   geaendert(); rendern();
@@ -1868,45 +2026,69 @@ function vzAnpassenDialog(abrId, maId){
   const a = byId(Z.nkAbrechnungen,abrId); const ma = byId(a?.mieterAbrechnungen||[],maId); if(!ma) return;
   const mv = Z.mietverhaeltnisse.find(m=>m.wohneinheitId===ma.wohneinheitId && m.mieterId===ma.mieterId && (!m.mietende || m.mietende>=heute()));
   if (!mv) return alert("Kein aktives Mietverhältnis zu dieser Abrechnung gefunden — VZ bitte direkt am Mietverhältnis ändern.");
-  const anteil = ma.anteile.reduce((x,t)=>x+t.anteilCent,0);
+  const anteil = nkAnteil(ma);
   const monate = Math.max(1, monateAktiv(mv, a.zeitraumVon, a.zeitraumBis));
+  const d = new Date(), ab = `${d.getFullYear()+(d.getMonth()>10?1:0)}-${String((d.getMonth()+1)%12+1).padStart(2,"0")}-01`;
   const proMonat = Math.round(anteil/monate);
   const vorschlag = Math.ceil(proMonat/500)*500;
   modal("Vorauszahlungen anpassen — "+ma.mieterName, `
     <p class="hinweis">Kostenanteil laut Abrechnung: ${euro(anteil)} für ${monate} Monat(e) → Ø ${euro(proMonat)}/Monat.
-    Vorschlag Gesamt-VZ (auf 5 € aufgerundet): <b>${euro(vorschlag)}</b> · bisher gesamt: ${euro((mv.nkVorauszahlungCent||0)+(mv.heizkostenVorauszahlungCent||0))}</p>
-    <div class="zeile"><div>${feldG("vz_nk","Neue NK-Vorauszahlung",mv.nkVorauszahlungCent)}</div><div>${feldG("vz_hz","Neue Heizkosten-VZ",mv.heizkostenVorauszahlungCent)}</div></div>
-    <p class="hinweis">Wirkt auf künftig erzeugte Soll-Buchungen; bereits erzeugte Monate bleiben unverändert. Anpassung dem Mieter mitteilen (§560 BGB).</p>`,
+    Vorschlag Gesamt-VZ (auf 5 € aufgerundet): <b>${euro(vorschlag)}</b> · bisher gesamt: ${euro(nkVzAm(mv,heute())+hzVzAm(mv,heute()))}</p>
+    ${feld("vz_ab","Gültig ab",ab,"date")}
+    <div class="zeile"><div>${feldG("vz_nk","Neue NK-Vorauszahlung",nkVzAm(mv,heute()))}</div><div>${feldG("vz_hz","Neue Heizkosten-VZ",hzVzAm(mv,heute()))}</div></div>
+    <p class="hinweis">Frühere Monate behalten den alten Betrag, bereits erzeugte Soll-Buchungen bleiben unverändert. Die Anpassung steht danach im Brief zur Abrechnung (§ 560 Abs. 4 BGB).</p>`,
     "Übernehmen", () => {
       const nk = parseEuro(F("vz_nk")), hz = parseEuro(F("vz_hz"));
       if (nk==null && hz==null){ alert("Mindestens einen Betrag angeben."); return false; }
-      if (nk!=null) mv.nkVorauszahlungCent = Math.abs(nk);
-      if (hz!=null) mv.heizkostenVorauszahlungCent = Math.abs(hz);
+      if (!F("vz_ab")){ alert("Datum angeben."); return false; }
+      const e = {id:uid(), gueltigAb:F("vz_ab"), grund:"Anpassung nach Nebenkostenabrechnung", nkAbrechnungId:abrId,
+        neueNkVzCent:Math.abs(nk ?? nkVzAm(mv,heute())), neueHzVzCent:Math.abs(hz ?? hzVzAm(mv,heute()))};
+      mv.mieterhoehungen = [...(mv.mieterhoehungen||[]).filter(x=>x.nkAbrechnungId!==abrId), e];
       geaendert();
     });
 }
 function nkDrucken(abrId){
   const a = byId(Z.nkAbrechnungen,abrId); if(!a?.mieterAbrechnungen?.length) return;
-  const obj = byId(Z.objekte,a.objektId);
-  document.getElementById("druckbereich").innerHTML = a.mieterAbrechnungen.map(m=>{
-    const gesamtanteil = m.anteile.reduce((x,t)=>x+t.anteilCent,0);
-    return `<div class="seite">
-    <h2>Nebenkostenabrechnung</h2>
-    <p><b>Objekt:</b> ${esc(obj?.bezeichnung||"")}, ${esc(adresseText(obj?.adresse))}<br>
-    <b>Wohneinheit:</b> ${esc(weName(m.wohneinheitId))}<br>
-    <b>Mieter:</b> ${esc(m.mieterName)}<br>
-    <b>Abrechnungszeitraum:</b> ${datumDE(a.zeitraumVon)} bis ${datumDE(a.zeitraumBis)}<br>
-    <b>Ihr Nutzungszeitraum:</b> ${m.nutzungVon?datumDE(m.nutzungVon)+" bis "+datumDE(m.nutzungBis):datumDE(a.zeitraumVon)+" bis "+datumDE(a.zeitraumBis)}</p>
-    <table><tr><th>Kostenart</th><th style="text-align:right">Gesamtkosten</th><th style="text-align:right">Ihr Anteil</th><th style="text-align:right">Betrag</th></tr>
-    ${m.anteile.map(t=>`<tr><td>${esc(t.bezeichnung)}</td><td style="text-align:right">${euro(t.gesamtkostenCent)}</td>
-      <td style="text-align:right">${(t.anteilsfaktor*100).toLocaleString("de-DE",{maximumFractionDigits:2})} %</td>
-      <td style="text-align:right">${euro(t.anteilCent)}</td></tr>`).join("")}
-    <tr><td colspan="3"><b>Summe Kostenanteil</b></td><td style="text-align:right"><b>${euro(gesamtanteil)}</b></td></tr>
-    <tr><td colspan="3">Geleistete Vorauszahlungen</td><td style="text-align:right">${euro(m.vorauszahlungenCent)}</td></tr>
-    <tr><td colspan="3"><b>${m.saldoCent>=0?"Guthaben":"Nachzahlung"}</b></td><td style="text-align:right"><b>${euro(Math.abs(m.saldoCent))}</b></td></tr></table>
-    <p style="margin-top:14mm">Mit freundlichen Grüßen</p></div>`;
-  }).join("");
+  const ab = Z.absender||{}, fehlt = [!ab.name&&"Name", !(ab.strasse&&ab.ort)&&"Anschrift", !ab.iban&&"IBAN"].filter(Boolean);
+  if (fehlt.length && !confirm(`Im Absender fehlt noch: ${fehlt.join(", ")}. Eintragen unter „Daten & Einstellungen“. Trotzdem drucken?`)) return;
+  document.getElementById("druckbereich").innerHTML = a.mieterAbrechnungen.map(m=>nkBrief(a,m)).join("");
   window.print();
+}
+function nkBrief(a, m){
+  const obj = byId(Z.objekte,a.objektId), ab = Z.absender||{}, k = byId(Z.kontakte,m.mieterId), c = a.co2, ce = a.co2Ergebnis;
+  const datum = a.briefdatum||heute(), bis = a.zahlbarBis||tagPlus(datum,30), anteil = nkAnteil(m);
+  const zeile = (l,b,fett) => `<tr><td colspan="3">${fett?`<b>${l}</b>`:l}</td><td class="r">${fett?`<b>${b}</b>`:b}</td></tr>`;
+  const an = k?.adresse?.strasse ? k.adresse : obj?.adresse;
+  const adresse = x => [[x?.strasse,x?.hausnummer].filter(Boolean).join(" "), [x?.plz,x?.ort].filter(Boolean).join(" ")].filter(Boolean).map(esc).join("<br>");
+  const zahl = (v,n=1) => v.toLocaleString("de-DE",{maximumFractionDigits:n});
+  const neu = (byId(Z.mietverhaeltnisse,m.mvId)?.mieterhoehungen||[]).find(e=>e.nkAbrechnungId===a.id);
+  const steuer = NK_35A.slice(1).map(([art,name])=>[name, m.anteile.filter(t=>t.art35a===art && t.arbeit35aCent>0)]).filter(x=>x[1].length);
+  const iban = (ab.iban||"").replace(/\s/g,"").replace(/(.{4})(?=.)/g,"$1 ");
+  return `<div class="seite brief">
+    <p class="absender">${[ab.name,ab.strasse,ab.ort].filter(Boolean).map(esc).join(" · ")}</p>
+    <p class="anschrift">${esc(m.mieterName)}<br>${adresse(an)}</p>
+    <p class="r">${esc([(ab.ort||"").replace(/^\d{5}\s*/,""), datumDE(datum)].filter(Boolean).join(", "))}</p>
+    <h2>Nebenkostenabrechnung ${datumDE(a.zeitraumVon)} bis ${datumDE(a.zeitraumBis)}</h2>
+    <p><b>Objekt:</b> ${esc([obj?.bezeichnung,adresseText(obj?.adresse)].filter(Boolean).join(", "))}<br>
+    <b>Wohneinheit:</b> ${esc(weName(m.wohneinheitId))}<br>
+    <b>Ihr Nutzungszeitraum:</b> ${datumDE(m.nutzungVon||a.zeitraumVon)} bis ${datumDE(m.nutzungBis||a.zeitraumBis)}</p>
+    <table><tr><th>Kostenart</th><th>Verteilerschlüssel</th><th class="r">Gesamtkosten</th><th class="r">Ihr Anteil</th></tr>
+    ${m.anteile.map(t=>`<tr><td>${esc(t.bezeichnung)}</td><td>${esc(t.schluesselText||verteilerName(byId(a.positionen,t.nkPositionId)?.verteilerschluessel))}</td>
+      <td class="r">${euro(t.gesamtkostenCent)}</td><td class="r">${euro(t.anteilCent)}</td></tr>`).join("")}
+    ${m.co2GutschriftCent?zeile("abzüglich CO₂-Kosten, die der Vermieter trägt","−"+euro(m.co2GutschriftCent)):""}
+    ${zeile("Ihr Kostenanteil",euro(anteil),true)}
+    ${zeile("abzüglich geleisteter Vorauszahlungen","−"+euro(m.vorauszahlungenCent))}
+    ${zeile(m.saldoCent>=0?"Guthaben":"Nachzahlung",euro(Math.abs(m.saldoCent)),true)}</table>
+    <p>${m.saldoCent<0?`Bitte überweisen Sie die Nachzahlung von <b>${euro(-m.saldoCent)}</b> bis zum <b>${datumDE(bis)}</b>${iban?` auf das Konto ${esc(iban)}${ab.bank?` (${esc(ab.bank)})`:""}, Inhaber ${esc(ab.name||"")}, Verwendungszweck „Nebenkosten ${a.zeitraumVon.slice(0,4)}, ${esc(weName(m.wohneinheitId))}“`:""}.`
+      :m.saldoCent>0?`Das Guthaben von <b>${euro(m.saldoCent)}</b> zahlen wir Ihnen bis zum <b>${datumDE(bis)}</b> aus.`:"Vorauszahlungen und Kosten gleichen sich aus."}</p>
+    ${neu?`<p>Ab dem ${datumDE(neu.gueltigAb)} passen wir die monatlichen Vorauszahlungen an: Nebenkosten <b>${euro(neu.neueNkVzCent)}</b>, Heizkosten <b>${euro(neu.neueHzVzCent)}</b>.</p>`:""}
+    ${c&&ce?`<h3>Aufteilung der CO₂-Kosten</h3><p>${[c.kwh&&`Energiegehalt des Brennstoffs: ${zahl(c.kwh)} kWh`, c.faktor&&`Emissionsfaktor: ${zahl(c.faktor,5)} kg CO₂/kWh`, `CO₂-Ausstoß: ${zahl(c.kg)} kg`, `CO₂-Kosten: ${euro(c.kostenCent)}`, `Wohnfläche: ${zahl(c.flaeche,2)} m²`].filter(Boolean).join(" · ")}<br>
+      Einstufung: ${zahl(ce.wert,2)} kg CO₂ je m² und Jahr. Davon tragen Mieter ${100-ce.prozentV} % und Vermieter ${ce.prozentV} %.<br>
+      Auf Sie entfallen ${euro(m.co2KostenCent)}, davon tragen Sie ${euro(m.co2KostenCent-m.co2GutschriftCent)} und der Vermieter ${euro(m.co2GutschriftCent)}.</p>`:""}
+    ${steuer.length?`<h3>Angaben für Ihre Steuererklärung (§ 35a EStG)</h3><table><tr><th>Art</th><th>Leistung</th><th class="r">Ihr Anteil an den Arbeitskosten</th></tr>
+      ${steuer.map(([name,l])=>l.map(t=>`<tr><td>${name}</td><td>${esc(t.bezeichnung)}</td><td class="r">${euro(t.arbeit35aCent)}</td></tr>`).join("")).join("")}</table><p>Die Beträge wurden unbar bezahlt.</p>`:""}
+    <p>Die Belege können Sie nach Absprache einsehen. Einwendungen gegen die Abrechnung sind innerhalb von zwölf Monaten nach Zugang möglich.</p>
+    <p>Mit freundlichen Grüßen</p><p style="margin-top:12mm">${esc(ab.name||"")}</p></div>`;
 }
 /* ============ Seite: Belegimport ============ */
 const IMPORT_PROFILE = [
@@ -2432,6 +2614,9 @@ function rDaten(){
     </div>
     <p class="hinweis">${hatDateiApi?"Empfehlung: Die Datendatei im iCloud-Drive- oder OneDrive-Ordner anlegen — dann ist das Backup automatisch. Speichern jederzeit mit Strg+S."
     :"Auf dem iPhone/iPad: Änderungen werden automatisch im Gerät gespeichert. Zum Abgleich mit dem PC die Datei über „Aus iCloud öffnen“ laden und nach getaner Arbeit über „Nach iCloud exportieren“ → „In Dateien sichern“ zurücklegen."}</p></div>
+  <div class="karte"><h3 style="margin-top:0">Absender für Briefe</h3>
+    <p>${Z.absender?.name?esc([Z.absender.name,Z.absender.strasse,Z.absender.ort].filter(Boolean).join(", "))+(Z.absender.iban?"<br>IBAN "+esc(Z.absender.iban):""):'<span class="muted">Noch nicht eingetragen. Name, Anschrift und IBAN stehen dann in der Nebenkostenabrechnung.</span>'}</p>
+    <button onclick="absenderDialog()">Absender bearbeiten …</button></div>
   <div class="karte"><h3 style="margin-top:0">Sicherungen (Schnappschüsse)</h3>
     <p class="hinweis">Automatisch beim Laden einer Datendatei und alle 6 Stunden bei Änderungen — gespeichert im Browser dieses Geräts (letzte 5). Ersetzt keine Datei-Backups per Export.</p>
     <div id="snapliste" class="hinweis">Lade …</div></div>
@@ -2442,6 +2627,16 @@ function rDaten(){
     <table><tr><th>Bezeichnung</th><th>Art</th><th>Umlagefähig</th><th>BetrKV</th><th>Standard-Schlüssel</th></tr>
     ${Z.kostenarten.map(k=>`<tr><td>${esc(k.bezeichnung)}</td><td>${k.istEinnahme?"Einnahme":"Ausgabe"}</td>
     <td>${k.istUmlagefaehig?"✓":"—"}</td><td>${k.betrKvNummer??"—"}</td><td>${k.istUmlagefaehig?verteilerName(k.standardVerteilerschluessel):"—"}</td></tr>`).join("")}</table></div>`;
+}
+
+function absenderDialog(){
+  const a = Z.absender||{};
+  modal("Absender für Briefe", `
+    ${feld("as_name","Name (auch Kontoinhaber)",a.name)}
+    ${feld("as_str","Straße und Hausnummer",a.strasse)}
+    ${feld("as_ort","PLZ und Ort",a.ort)}
+    <div class="zeile"><div>${feld("as_iban","IBAN",a.iban)}</div><div>${feld("as_bank","Bank (optional)",a.bank)}</div></div>`,
+    "Speichern", () => { Z.absender = {name:F("as_name"), strasse:F("as_str"), ort:F("as_ort"), iban:F("as_iban"), bank:F("as_bank")}; geaendert(); });
 }
 
 window.nach_daten = async () => {
