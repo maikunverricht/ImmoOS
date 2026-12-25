@@ -326,7 +326,29 @@ function neuerZustand(){
 let Z = neuerZustand();
 
 /* Bestandsdaten nachrüsten: fehlende Seed-Kostenarten (z. B. "garage") an ihrer Seed-Position ergänzen */
+/* Eine Datendatei kann von überall kommen. IDs, Zahlen und Datumswerte stehen in der Oberfläche teils ohne esc()
+   (z. B. in onclick), deshalb kommt hier nur durch, was wie eine ID, eine Zahl oder ein Datum aussieht.
+   Freitext bleibt unverändert, den schützt esc() bei der Ausgabe. Neues Zahlen- oder Datumsfeld hier eintragen. */
+const FELD_ID = /^id$|Ids?$/, ID_GUT = /^[\w.:-]{0,100}$/;
+const FELD_ZAHL = /(Cent|Prozent|Jahre|Bytes)$|^(zimmeranzahl|wohnflaeche|gesamtWohnflaeche|personenzahl|baujahr|kaufjahr|jahr|meaZaehler|meaNenner|meaZ|meaN|betrKvNummer|stand|flaeche[12]?|brw[12]|anzahlEinheiten|anzahlGaragen|vergleichsfaktor|vfGarage|lz|indexWert|regionalfaktor|sachwertfaktor|grest|notar|makler|kg|kwh|faktor|wert|prozentV|vzFehlMonate)$/;
+const FELD_DATUM = /^(datum|kaufdatum|belegdatum|briefdatum|mietbeginn|mietende|zeitraumVon|zeitraumBis|nutzungVon|nutzungBis|gueltigAb|zahlbarBis)$/;
+function datenPruefen(z){
+  const ersatz = new Map();   // gleiche ungültige ID → gleiche neue ID, damit Verweise erhalten bleiben
+  const idGut = v => { v = String(v); if (ID_GUT.test(v)) return v; if (!ersatz.has(v)) ersatz.set(v, uid()); return ersatz.get(v); };
+  const wert = (k,v) => {
+    if (v===null || v===undefined || typeof v==="boolean") return v;
+    if (FELD_ID.test(k)) return Array.isArray(v) ? v.map(idGut) : idGut(v);
+    if (FELD_ZAHL.test(k)){ if (typeof v==="number") return v; const n = typeof v==="string" && v.trim()!=="" ? Number(v) : NaN; return isFinite(n) ? n : null; }
+    if (FELD_DATUM.test(k)) return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "";
+    if (k==="dataUrl") return /^data:[^"'<>\s]*$/.test(v) ? v : "";
+    return v;
+  };
+  const gehe = o => { for (const k of Object.keys(o)){ o[k] = wert(k,o[k]); if (o[k] && typeof o[k]==="object") gehe(o[k]); } };
+  gehe(z);
+  return z;
+}
 function zustandMigrieren(z){
+  datenPruefen(z);
   if (!Array.isArray(z.kostenarten)) z.kostenarten = [];
   SEED_KOSTENARTEN.forEach((s,i) => {
     if (!z.kostenarten.some(k=>k.id===s.id)) z.kostenarten.splice(Math.min(i,z.kostenarten.length),0,JSON.parse(JSON.stringify(s)));
@@ -1603,7 +1625,7 @@ function wegDetail(w){
       const summe = a.positionen.reduce((x,p)=>x+p.betragCent,0);
       return `<div style="border:1px solid var(--line);border-radius:8px;padding:9px 12px;margin-bottom:9px">
       <b>Abrechnung ${a.jahr}</b> — Positionen: ${euro(summe)} · Saldo: ${euroF(a.saldoCent||0)}
-      <span class="chip">${a.status||"Entwurf"}</span>
+      <span class="chip">${esc(a.status||"Entwurf")}</span>
       ${a.status!=="Gebucht"?`<button class="klein" style="float:right" onclick="wegAbrBuchen('${w.id}','${a.id}')">Buchungen erzeugen</button>`:""}
       <table style="margin-top:6px"><tr><th>Position</th><th class="r">Betrag</th><th>Umlagefähig</th></tr>
       ${a.positionen.map(p=>`<tr><td>${esc(p.bezeichnung)}</td><td class="r">${euro(p.betragCent)}</td>
@@ -1721,7 +1743,7 @@ function rNebenkosten(){
     ${abrs.map(a=>`<tr class="klick ${abr&&a.id===abr.id?'gewaehlt':''}" onclick="auswahl.nkAbrId='${a.id}';rendern()">
       <td>${datumDE(a.zeitraumVon)} – ${datumDE(a.zeitraumBis)}</td>
       <td class="r">${a.positionen.length} (${euro(a.positionen.reduce((x,p)=>x+p.gesamtbetragCent,0))})</td>
-      <td><span class="chip">${a.status}</span></td>
+      <td><span class="chip">${esc(a.status)}</span></td>
       <td><button class="klein gefahr" onclick="event.stopPropagation();nkLoeschen('${a.id}')">Lösch.</button></td></tr>`).join("")}</table>`}</div>
     <div class="rechts">${abr?nkDetail(abr):'<div class="karte"><div class="leer">Abrechnung links auswählen.</div></div>'}</div>
   </div>`;
