@@ -86,21 +86,11 @@ iframe.vorschau,img.vorschau{width:100%;height:60vh;border:1px solid var(--line)
 .pille.warn{background:rgba(161,98,7,.16);color:var(--gelb)}
 .pille.neutral{background:var(--chip);color:var(--akzent)}
 button,.nav{transition:background .12s ease}
-#bottomnav{display:none;position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);z-index:40;padding:4px 2px calc(4px + env(safe-area-inset-bottom))}
-#bottomnav button{flex:1;border:0;background:none;border-radius:8px;padding:5px 2px;font-size:10.5px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:1px}
-#bottomnav button .ico{font-size:19px;line-height:1.15}
-#bottomnav button.aktiv{color:var(--akzent);font-weight:600}
-#fab{display:none;position:fixed;right:18px;bottom:calc(74px + env(safe-area-inset-bottom));width:54px;height:54px;border-radius:50%;background:var(--akzent);color:var(--akzent-text);border:0;font-size:26px;z-index:41;box-shadow:0 4px 14px rgba(0,0,0,.28);align-items:center;justify-content:center}
-#mehrsheet{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-radius:16px 16px 0 0;border-top:1px solid var(--line);z-index:50;padding:14px 14px calc(18px + env(safe-area-inset-bottom));display:none;grid-template-columns:repeat(4,1fr);gap:10px}
-#mehrsheet button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--text);padding:8px 2px}
-#mehrsheet button .ico{font-size:24px}
-#abdunkler{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:49;display:none}
+#fab{display:none;position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));width:54px;height:54px;border-radius:50%;background:var(--akzent);color:var(--akzent-text);border:0;font-size:26px;z-index:41;box-shadow:0 4px 14px rgba(0,0,0,.28);align-items:center;justify-content:center}
 @media (max-width:720px){
   #seitenleiste{display:none}
-  #bottomnav{display:flex}
   #fab.sichtbar{display:flex}
-  #inhalt{padding:13px 12px calc(120px + env(safe-area-inset-bottom))}
-  #statuszeile{left:0;bottom:calc(56px + env(safe-area-inset-bottom));padding:4px 12px}
+  #inhalt{padding:13px 12px calc(90px + env(safe-area-inset-bottom))}
   h2{font-size:18px}
   .split{flex-direction:column}
   .zeile{flex-direction:column;gap:0}
@@ -159,7 +149,6 @@ button:hover{background:var(--panel);box-shadow:var(--k-s3)}
 button.primaer:hover{filter:none;opacity:.9;background:var(--akzent)}
 input,select,textarea{border-radius:10px}
 select{border-radius:999px}
-#bottomnav button{box-shadow:none;border-radius:12px}
 /* Seit 23.12.2026: Knöpfe mit Körper wie im Kontor (Farben aus Kontor/himmel/form.css, sonst flach wie bisher) */
 @media screen{
 #inhalt button,dialog button{border-radius:14px;background:var(--f-blatt,var(--panel));box-shadow:inset 0 1px 0 var(--f-glanz,transparent),0 2px 0 var(--f-kante,transparent),var(--f-fall,var(--schatten));transition:transform .14s ease,box-shadow .14s ease}
@@ -179,8 +168,6 @@ select{border-radius:999px}
 #seitenleiste h1{display:flex;align-items:center;gap:9px}
 #seitenleiste h1 .sym{color:var(--i-blau);width:1.4em;height:1.4em}
 #seitenleiste button.nav .sym{color:var(--muted)} #seitenleiste button.nav.aktiv .sym{color:var(--i-blau)}
-#bottomnav .ico .sym,#mehrsheet .ico .sym{display:block;width:23px;height:23px}
-#bottomnav button.aktiv .sym{color:var(--i-blau)}
 /* Text direkt auf dem Himmel */
 html[data-himmel-dunkel] #inhalt>h2:first-child,html[data-himmel-dunkel] #inhalt>.werkzeuge:first-child h2,html[data-himmel-dunkel] #inhalt>.karte:first-child+h2{color:#F4F7FB;text-shadow:0 1px 12px rgba(0,10,30,.35)}
 #inhalt>h2+.werkzeuge>span:not(.sp){background:var(--panel);border-radius:10px;padding:6px 12px;margin:0}
@@ -269,6 +256,56 @@ button.schluessel::before{content:"";position:absolute;left:11px;top:50%;width:9
 }
 @media (prefers-reduced-motion:reduce){button.haus svg{transition:none} button.haus:hover svg{transform:none} button.klingel:hover .sym,.eingang circle.w.neu{animation:none}}
 /* ═══ Ende Immobilien-Bausteine ═══ */
+/* ═══ Kopf und Menüknopf am Handy (seit 25.12.2026) ═══
+   Wie im Kontor: Der Knopf ist selbst der Körper des Menüs und wächst beim Antippen auf. Maße und Bewegung von dort (.km in Kontor/index.html).
+   Ersetzt untere Leiste, „Mehr“ und Statuszeile. Am Rechner bleibt die Seitenleiste. */
+#handykopf,.km-grund{display:none}
+@media screen and (max-width:720px){
+  body{flex-direction:column;gap:0;height:100dvh;padding:calc(12px + env(safe-area-inset-top)) 12px 0}
+  #handykopf{display:flex;align-items:center;gap:12px;flex:none;height:52px;margin:0 12px;position:relative}
+  html.km-offen #handykopf{z-index:60}
+  #kopftitel{flex:1;min-width:0;margin:0;font-size:22px;font-weight:400;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  html[data-himmel-dunkel] #kopftitel{color:#F4F7FB;text-shadow:0 1px 12px rgba(0,10,30,.35)}
+  /* Der Seitenname steht im Kopf, die gleiche Überschrift im Inhalt entfällt */
+  #inhalt>h2.im-kopf{display:none}
+  /* Inhalt läuft unter dem Kopf weich aus, kein deckender Balken */
+  #inhalt{min-height:0;-webkit-mask:linear-gradient(transparent 0,#000 13px);mask:linear-gradient(transparent 0,#000 13px)}
+  /* Statuszeile nur noch für Warnungen, sonst steht der Stand im Menü */
+  #statuszeile{display:none}
+  #statuszeile.warnung{display:block;left:12px;right:84px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:40;padding:10px 14px;border:0;border-radius:14px;background:var(--panel);color:var(--rot);font-weight:600;box-shadow:var(--k-s3)}
+  #statuszeile.warnung>:not(#speicherstatus){display:none}
+
+  .km{position:relative;width:48px;height:48px;flex:none}
+  .km-koerper{position:absolute;top:0;right:0;width:48px;height:48px;border-radius:24px;overflow:hidden;background:var(--f-blatt,var(--panel));color:var(--text);
+    box-shadow:inset 0 1px 0 var(--f-glanz,transparent),0 2px 0 var(--f-kante,transparent),var(--f-fall,var(--schatten));
+    transition:width .28s cubic-bezier(.4,0,.2,1),height .28s cubic-bezier(.4,0,.2,1),border-radius .3s ease,box-shadow .3s ease}
+  .km.auf .km-koerper{width:min(300px,calc(100vw - 48px));height:var(--km-h,420px);transition-duration:.45s,.45s,.3s,.3s;transition-timing-function:cubic-bezier(.3,1.35,.5,1),cubic-bezier(.3,1.35,.5,1),ease,ease;
+    box-shadow:inset 0 1px 0 var(--f-glanz,transparent),0 3px 0 var(--f-kante,transparent),var(--k-s3)}
+  .km button,.km button:hover{border:0;background:none;box-shadow:none;color:inherit;-webkit-tap-highlight-color:transparent}
+  .km .km-knopf{position:absolute;top:0;right:0;width:48px;height:48px;padding:0;border-radius:24px}
+  .km button:focus-visible{outline:2px solid var(--i-blau);outline-offset:-3px}
+  .km-strich{position:absolute;left:15px;top:23px;width:18px;height:2px;border-radius:2px;background:currentColor;transform:translateY(-3.5px);transition:transform .4s cubic-bezier(.3,1.35,.5,1)}
+  .km-strich+.km-strich{transform:translateY(3.5px)}
+  .km.auf .km-strich{transform:rotate(45deg)} .km.auf .km-strich+.km-strich{transform:rotate(-45deg)}
+  .km-inhalt{position:absolute;top:0;right:0;width:min(300px,calc(100vw - 48px));max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;padding:0 8px 10px;visibility:hidden;transition:visibility 0s .2s}
+  .km.auf .km-inhalt{visibility:visible;transition-delay:0s}
+  .km-titel{height:48px;display:flex;align-items:center;padding-left:12px;margin-right:44px;font-size:15px;font-weight:600}
+  .km .km-z{display:flex;align-items:center;gap:13px;width:100%;min-height:42px;padding:4px 12px;border-radius:14px;text-align:left;font-size:15px;font-weight:500}
+  .km .km-z:hover,.km .km-z:active{background:var(--hover)}
+  .km .km-z[aria-current]{background:var(--chip);box-shadow:var(--k-innen);font-weight:600}
+  .km-z .sym{width:20px;height:20px;color:var(--i-blau)}
+  .km-z>span{flex:1;min-width:0} .km-z small{display:block;font-size:12.5px;font-weight:400;line-height:1.3;color:var(--muted)}
+  .km-z small.warnung{color:var(--rot);font-weight:600}
+  .km-z>small{flex:none}
+  .km-inhalt>*{opacity:0;transform:translateY(-14px)}
+  .km.auf .km-inhalt>*{opacity:1;transform:none;transition:opacity .26s ease,transform .38s cubic-bezier(.3,1.35,.5,1);transition-delay:calc(40ms + var(--i,0)*22ms)}
+  .km-grund{display:block;position:fixed;inset:0;z-index:59;background:rgba(10,22,44,.16);opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
+  html.km-offen .km-grund{opacity:1;visibility:visible;transition-delay:0s}
+  /* Im Kontor gibt dessen Menü Hell/Dunkel vor */
+  html.auf-himmel #kmTheme{display:none}
+}
+@media (prefers-reduced-motion:reduce){.km *,.km.auf .km-inhalt>*,.km-grund{transition:none!important}}
+/* ═══ Ende Kopf und Menüknopf ═══ */
 </style>
 <!-- Himmel im Kopfband, eine Quelle für Kontor und alle Werkzeuge -->
 <script src="../Kontor/himmel/himmel.js" defer></script>
@@ -282,12 +319,17 @@ button.schluessel::before{content:"";position:absolute;left:11px;top:50%;width:9
   <div class="sp"></div>
   <button class="nav" onclick="themeWechseln()"><svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg>Hell/Dunkel</button>
 </nav>
+<header id="handykopf">
+  <h2 id="kopftitel"></h2>
+  <div class="km" id="km"><div class="km-koerper">
+    <nav class="km-inhalt" id="kmInhalt" aria-label="Menü"></nav>
+    <button class="km-knopf" id="kmBtn" type="button" aria-expanded="false" aria-controls="kmInhalt" aria-label="Menü öffnen"><i class="km-strich"></i><i class="km-strich"></i></button>
+  </div></div>
+</header>
+<div class="km-grund" id="kmGrund"></div>
 <main id="inhalt"></main>
 <div id="statuszeile"><span id="dateiinfo">Keine Datendatei</span><span class="sp"></span><span id="speicherstatus"></span></div>
 <button id="fab" aria-label="Neu">＋</button>
-<div id="abdunkler" onclick="mehrSchliessen()"></div>
-<div id="mehrsheet"></div>
-<nav id="bottomnav"></nav>
 <div id="druckbereich"></div>
 <script>
 "use strict";
@@ -395,7 +437,7 @@ async function speichern(){
     await w.write(JSON.stringify(Z, null, 1));
     await w.close();
     dirty=false; statusZeigen();
-  }catch(e){ document.getElementById("speicherstatus").textContent = "⚠ Speichern fehlgeschlagen: "+e.message; }
+  }catch(e){ statusText("⚠ Speichern fehlgeschlagen: "+e.message); }
 }
 function geaendert(){
   dirty = true; statusZeigen();
@@ -405,9 +447,15 @@ function geaendert(){
 }
 function statusZeigen(){
   document.getElementById("dateiinfo").textContent = dateiHandle ? ("📄 "+dateiHandle.name) : (hatDateiApi ? "Keine Datendatei" : "📱 Browser-Speicher");
-  document.getElementById("speicherstatus").textContent = dateiHandle ? (dirty?"Speichert …":"✓ Gespeichert")
+  statusText(dateiHandle ? (dirty?"Speichert …":"✓ Gespeichert")
     : hatDateiApi ? (dirty?"⚠ Ungespeichert — Datei anlegen oder exportieren!":"")
-    : (dirty?"Speichert …":"✓ Im Gerät gespeichert — Backup per Export");
+    : (dirty?"Speichert …":"✓ Im Gerät gespeichert — Backup per Export"));
+}
+/* Speicherstand: am Rechner in der Statuszeile, am Handy im Menü. Warnungen (⚠) bleiben auch am Handy sichtbar. */
+function statusText(text){
+  document.getElementById("speicherstatus").textContent = text;
+  document.getElementById("statuszeile").classList.toggle("warnung", text.startsWith("⚠"));
+  kmStand();
 }
 function exportieren(){
   const a = document.createElement("a");
@@ -733,18 +781,17 @@ const SYMBOLE = {
   steuer:'<path d="M5.5 3.5h13v17h-13zM9 8h6M9 12h6M9 16h3"/>',
   bilanz:'<path d="M12 4v16M8 20h8M5 7h14M5 7l-2.5 6.5h5zM19 7l-2.5 6.5h5z"/>',
   daten:'<ellipse cx="12" cy="6" rx="7.5" ry="2.8"/><path d="M4.5 6v12c0 1.5 3.400 2.8 7.5 2.8s7.5-1.300 7.5-2.8V6M4.5 12c0 1.5 3.400 2.8 7.5 2.8s7.5-1.300 7.5-2.8"/>',
-  mehr:'<path d="M5.5 12h0M12 12h0M18.5 12h0" stroke-width="3"/>',
   glocke:'<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4"/>',
   schluessel:'<circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3.5M15 12v2.5"/>',
   tuer:'<path d="M6 20.5v-17h12v17M3.5 20.5h17M14.5 12v1"/>',
   zurueck:'<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>', weiter:'<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>',
+  kontrast:'<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/>',
   haken:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',
 };
 const sym = n => `<svg class="sym" viewBox="0 0 24 24" aria-hidden="true">${SYMBOLE[n]||""}</svg>`;
 let seite = "dashboard";
 let auswahl = {};   // seitenspezifische Auswahl (z. B. gewähltes Objekt)
 
-const HAUPT_MOBIL = ["dashboard","objekte","buchungen","belegimport"];
 const FAB_AKTIONEN = {
   objekte: () => auswahl.objektId ? null : objektDialog(),
   kontakte: () => kontaktDialog(),
@@ -756,13 +803,7 @@ const FAB_AKTIONEN = {
 function navRendern(){
   document.getElementById("navliste").innerHTML = SEITEN.map(([id,titel]) =>
     `<button class="nav ${seite===id?'aktiv':''}" onclick="zeige('${id}')">${sym(id)}${esc(titel)}</button>`).join("");
-  const bn = document.getElementById("bottomnav");
-  if (bn){
-    const haupt = SEITEN.filter(([id]) => HAUPT_MOBIL.includes(id));
-    bn.innerHTML = haupt.map(([id,titel]) =>
-      `<button class="${seite===id?'aktiv':''}" onclick="zeige('${id}')"><span class="ico">${sym(id)}</span>${esc(titel)}</button>`).join("") +
-      `<button class="${HAUPT_MOBIL.includes(seite)?'':'aktiv'}" onclick="mehrOeffnen()"><span class="ico">${sym("mehr")}</span>Mehr</button>`;
-  }
+  kmBauen();
   const fab = document.getElementById("fab");
   if (fab){
     const aktion = FAB_AKTIONEN[seite];
@@ -771,17 +812,45 @@ function navRendern(){
     fab.onclick = aktiv ? () => FAB_AKTIONEN[seite]() : null;
   }
 }
-function mehrOeffnen(){
-  const rest = SEITEN.filter(([id]) => !HAUPT_MOBIL.includes(id));
-  const sheet = document.getElementById("mehrsheet");
-  sheet.innerHTML = rest.map(([id,titel]) =>
-    `<button onclick="mehrSchliessen();zeige('${id}')"><span class="ico">${sym(id)}</span>${esc(titel)}</button>`).join("");
-  sheet.style.display = "grid";
-  document.getElementById("abdunkler").style.display = "block";
+/* ---- Menüknopf am Handy, Verhalten wie im Kontor ---- */
+const km = document.getElementById("km"), kmBtn = document.getElementById("kmBtn"), kmInhalt = document.getElementById("kmInhalt");
+function kmBauen(){
+  const ungeprueft = Z.dokumente.filter(d=>d.inInbox).length;
+  kmInhalt.innerHTML = `<div class="km-titel">Menü</div>` + SEITEN.map(([id,titel]) =>
+    `<button class="km-z" type="button" data-seite="${id}" ${seite===id?'aria-current="page"':''}>${sym(id)}<span>${esc(titel)}${id==="daten"?'<small id="kmStatus"></small>':""}</span>${id==="inbox"&&ungeprueft?`<small>${ungeprueft} ungeprüft</small>`:""}</button>`).join("") +
+    `<button class="km-z" type="button" id="kmTheme">${sym("kontrast")}<span>Hell/Dunkel</span></button>`;
+  [...kmInhalt.children].forEach((z,i) => z.style.setProperty("--i", i));
+  kmStand();
 }
-function mehrSchliessen(){
-  document.getElementById("mehrsheet").style.display = "none";
-  document.getElementById("abdunkler").style.display = "none";
+function kmStand(){
+  const ziel = document.getElementById("kmStatus"); if (!ziel) return;
+  const text = document.getElementById("speicherstatus").textContent;
+  ziel.textContent = text.split(" — Backup")[0] || document.getElementById("dateiinfo").textContent;
+  ziel.classList.toggle("warnung", text.startsWith("⚠"));
+  kmHoehe();
+}
+function kmHoehe(){ km.style.setProperty("--km-h", kmInhalt.offsetHeight+"px"); }
+function kmMenue(auf, fokus){
+  if (auf === km.classList.contains("auf")) return;
+  if (auf){ kmInhalt.scrollTop = 0; kmHoehe(); }
+  km.classList.toggle("auf", auf); document.documentElement.classList.toggle("km-offen", auf);
+  kmBtn.setAttribute("aria-expanded", String(auf)); kmBtn.setAttribute("aria-label", auf ? "Menü schließen" : "Menü öffnen");
+  if (!auf && fokus) kmBtn.focus({preventScroll:true});
+}
+kmBtn.addEventListener("click", () => kmMenue(!km.classList.contains("auf")));
+kmInhalt.addEventListener("click", e => {
+  const z = e.target.closest(".km-z"); if (!z) return;
+  if (z.id==="kmTheme") return themeWechseln();
+  kmMenue(false, true); zeige(z.dataset.seite); document.getElementById("inhalt").scrollTop = 0;
+});
+document.addEventListener("click", e => { if (!e.composedPath().includes(km)) kmMenue(false); });
+km.addEventListener("focusout", e => { if (e.relatedTarget && !km.contains(e.relatedTarget)) kmMenue(false); });
+addEventListener("keydown", e => { if (e.key==="Escape") kmMenue(false, true); });
+addEventListener("resize", () => { if (innerWidth>720) kmMenue(false); else if (km.classList.contains("auf")) kmHoehe(); });
+/* Seitenname im Kopf; die gleiche Überschrift im Inhalt blendet das Handy aus */
+function kopfTitel(){
+  document.getElementById("kopftitel").textContent = (SEITEN.find(([id]) => id===seite)||SEITEN[0])[1];
+  const h = document.querySelector("#inhalt>h2"); if (h) h.classList.add("im-kopf");
 }
 function tabellenAnnotieren(wurzel){
   (wurzel||document).querySelectorAll("table").forEach(t => {
@@ -804,6 +873,7 @@ function rendern(){
       <span>📄 Zuletzt verwendete Datendatei <b>${esc(gemerkterHandle.name)}</b> wieder verbinden?</span>
       <button class="primaer" onclick="gemerkteVerbinden()">Verbinden &amp; laden</button></div>` : "";
   document.getElementById("inhalt").innerHTML = banner + (R[seite]||rDashboard)();
+  kopfTitel();
   tabellenAnnotieren(document.getElementById("inhalt"));
   (window["nach_"+seite]||(()=>{}))();
 }
