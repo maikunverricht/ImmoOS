@@ -45,6 +45,10 @@ Rechner: links Objekte und Klingelschilder, rechts Mieteingang, Anstehendes, Mie
 
 „Anstehend“ kommt nur aus vorhandenen Daten (`anstehendes()`): Rückstände, Auszüge in 90 Tagen, leere Einheiten, Frist der Nebenkostenabrechnung, Inbox. Neue Hinweise dort ergänzen, keine eigene Karte bauen.
 
+## Navigation und Einstellungen
+
+Rechner: Seitenleiste mit allen Seiten. Handy (bis 720 px): untere Leiste mit „Mehr“ für die Seiten, sie bleibt. Oben rechts ein Einstellungsknopf (`#km`, Zahnrad) in Form und Bewegung des Menüknopfs im Kontor. Er enthält nur Einstellungen, keine Seiten. Neue Einstellung in `EINSTELLUNGEN` und auf der Seite „Daten & Einstellungen“ eintragen.
+
 ## Symbole
 
 Strichsymbole aus `SYMBOLE` mit `sym("name")`: Raster 24, Strich 1,7, runde Enden, `currentColor`. Keine Emojis in Navigation und Knöpfen.

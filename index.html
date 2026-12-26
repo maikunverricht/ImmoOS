@@ -269,6 +269,49 @@ button.schluessel::before{content:"";position:absolute;left:11px;top:50%;width:9
 }
 @media (prefers-reduced-motion:reduce){button.haus svg{transition:none} button.haus:hover svg{transform:none} button.klingel:hover .sym,.eingang circle.w.neu{animation:none}}
 /* ═══ Ende Immobilien-Bausteine ═══ */
+/* ═══ Kopf und Einstellungsknopf am Handy (seit 26.12.2026) ═══
+   Form und Bewegung wie der Menüknopf im Kontor (.km in Kontor/index.html): Der Knopf wächst selbst zum Menü auf.
+   Er enthält alle Einstellungen, die Seiten stehen weiter in der unteren Leiste. Am Rechner bleibt die Seitenleiste. */
+#handykopf,.km-grund{display:none}
+@media screen and (max-width:720px){
+  body{flex-direction:column;gap:0;height:100dvh;padding:calc(12px + env(safe-area-inset-top)) 12px 0}
+  #handykopf{display:flex;align-items:center;gap:12px;flex:none;height:52px;margin:0 12px;position:relative}
+  html.km-offen #handykopf{z-index:60}
+  #kopftitel{flex:1;min-width:0;margin:0;font-size:22px;font-weight:400;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  html[data-himmel-dunkel] #kopftitel{color:#F4F7FB;text-shadow:0 1px 12px rgba(0,10,30,.35)}
+  /* Der Seitenname steht im Kopf, die gleiche Überschrift im Inhalt entfällt */
+  #inhalt>h2.im-kopf{display:none}
+  /* Inhalt läuft unter dem Kopf weich aus, kein deckender Balken */
+  #inhalt{min-height:0;-webkit-mask:linear-gradient(transparent 0,#000 13px);mask:linear-gradient(transparent 0,#000 13px)}
+  .km{position:relative;width:48px;height:48px;flex:none}
+  .km-koerper{position:absolute;top:0;right:0;width:48px;height:48px;border-radius:24px;overflow:hidden;background:var(--f-blatt,var(--panel));color:var(--text);
+    box-shadow:inset 0 1px 0 var(--f-glanz,transparent),0 2px 0 var(--f-kante,transparent),var(--f-fall,var(--schatten));
+    transition:width .28s cubic-bezier(.4,0,.2,1),height .28s cubic-bezier(.4,0,.2,1),border-radius .3s ease,box-shadow .3s ease}
+  .km.auf .km-koerper{width:min(300px,calc(100vw - 48px));height:var(--km-h,420px);transition-duration:.45s,.45s,.3s,.3s;transition-timing-function:cubic-bezier(.3,1.35,.5,1),cubic-bezier(.3,1.35,.5,1),ease,ease;
+    box-shadow:inset 0 1px 0 var(--f-glanz,transparent),0 3px 0 var(--f-kante,transparent),var(--k-s3)}
+  .km button,.km button:hover{border:0;background:none;box-shadow:none;color:inherit;-webkit-tap-highlight-color:transparent}
+  .km .km-knopf{position:absolute;top:0;right:0;width:48px;height:48px;padding:0;border-radius:24px}
+  .km button:focus-visible{outline:2px solid var(--i-blau);outline-offset:-3px}
+  .km-knopf .sym,.km-knopf .km-kreuz{position:absolute;left:12px;top:12px;width:24px;height:24px;transition:transform .4s cubic-bezier(.3,1.35,.5,1),opacity .2s}
+  .km-knopf .km-kreuz,.km.auf .km-knopf .sym{opacity:0;transform:rotate(-60deg)} .km.auf .km-knopf .km-kreuz{opacity:1;transform:none}
+  .km-inhalt{position:absolute;top:0;right:0;width:min(300px,calc(100vw - 48px));max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;padding:0 8px 10px;visibility:hidden;transition:visibility 0s .2s}
+  .km.auf .km-inhalt{visibility:visible;transition-delay:0s}
+  .km-titel{height:48px;display:flex;align-items:center;padding-left:12px;margin-right:44px;font-size:15px;font-weight:600}
+  .km .km-z{display:flex;align-items:center;gap:13px;width:100%;min-height:46px;padding:4px 12px;border-radius:14px;text-align:left;font-size:15px;font-weight:500}
+  .km .km-z:hover,.km .km-z:active{background:var(--hover)}
+  .km-z .sym{width:20px;height:20px;color:var(--i-blau)}
+  .km-z>span{flex:1;min-width:0} .km-z small{display:block;font-size:12.5px;font-weight:400;line-height:1.3;color:var(--muted)}
+  .km-z small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .km-inhalt p{margin:6px 12px 4px;font-size:12.5px;line-height:1.4;color:var(--muted)}
+  .km-inhalt>*{opacity:0;transform:translateY(-14px)}
+  .km.auf .km-inhalt>*{opacity:1;transform:none;transition:opacity .26s ease,transform .38s cubic-bezier(.3,1.35,.5,1);transition-delay:calc(40ms + var(--i,0)*35ms)}
+  .km-grund{display:block;position:fixed;inset:0;z-index:59;background:rgba(10,22,44,.16);opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
+  html.km-offen .km-grund{opacity:1;visibility:visible;transition-delay:0s}
+  /* Im Kontor gibt dessen Menü Hell/Dunkel vor */
+  html.auf-himmel #kmTheme{display:none}
+}
+@media (prefers-reduced-motion:reduce){.km *,.km.auf .km-inhalt>*,.km-grund{transition:none!important}}
+/* ═══ Ende Kopf und Einstellungsknopf ═══ */
 </style>
 <!-- Himmel im Kopfband, eine Quelle für Kontor und alle Werkzeuge -->
 <script src="../Kontor/himmel/himmel.js" defer></script>
@@ -282,6 +325,14 @@ button.schluessel::before{content:"";position:absolute;left:11px;top:50%;width:9
   <div class="sp"></div>
   <button class="nav" onclick="themeWechseln()"><svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg>Hell/Dunkel</button>
 </nav>
+<header id="handykopf">
+  <h2 id="kopftitel"></h2>
+  <div class="km" id="km"><div class="km-koerper">
+    <div class="km-inhalt" id="kmInhalt" role="group" aria-label="Einstellungen"></div>
+    <button class="km-knopf" id="kmBtn" type="button" aria-expanded="false" aria-controls="kmInhalt" aria-label="Einstellungen öffnen"><svg class="sym" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><svg class="km-kreuz" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m5.500 5.500 13 13M18.500 5.500l-13 13"/></svg></button>
+  </div></div>
+</header>
+<div class="km-grund" id="kmGrund"></div>
 <main id="inhalt"></main>
 <div id="statuszeile"><span id="dateiinfo">Keine Datendatei</span><span class="sp"></span><span id="speicherstatus"></span></div>
 <button id="fab" aria-label="Neu">＋</button>
@@ -513,6 +564,7 @@ async function snapshotWiederherstellen(key){
   if (!confirm("Diesen Schnappschuss wiederherstellen? Der aktuelle Stand wird ersetzt und beim nächsten Speichern in die Datendatei übernommen.")) return;
   const json = await idbLaden(key);
   if (!json) return alert("Schnappschuss nicht gefunden.");
+  document.getElementById("dlg")?.close();
   _restoreLauf = true;
   ladeJson(json);
   _restoreLauf = false;
@@ -738,6 +790,9 @@ const SYMBOLE = {
   schluessel:'<circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3.5M15 12v2.5"/>',
   tuer:'<path d="M6 20.5v-17h12v17M3.5 20.5h17M14.5 12v1"/>',
   zurueck:'<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>', weiter:'<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>',
+  oeffnen:'<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 19.5h14"/>', sichern:'<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/>',
+  brief:'<path d="M3.5 5.5h17v13h-17zM3.5 7l8.5 6.500L20.500 7"/>', verlauf:'<path d="M4 12a8 8 0 1 0 2.500-5.800L4 8.500M4 4v4.500h4.500M12 8v4.500l3 1.800"/>',
+  kontrast:'<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/>',
   haken:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',
 };
 const sym = n => `<svg class="sym" viewBox="0 0 24 24" aria-hidden="true">${SYMBOLE[n]||""}</svg>`;
@@ -772,7 +827,7 @@ function navRendern(){
   }
 }
 function mehrOeffnen(){
-  const rest = SEITEN.filter(([id]) => !HAUPT_MOBIL.includes(id));
+  const rest = SEITEN.filter(([id]) => !HAUPT_MOBIL.includes(id) && id!=="daten");   // Einstellungen: Knopf oben rechts
   const sheet = document.getElementById("mehrsheet");
   sheet.innerHTML = rest.map(([id,titel]) =>
     `<button onclick="mehrSchliessen();zeige('${id}')"><span class="ico">${sym(id)}</span>${esc(titel)}</button>`).join("");
@@ -782,6 +837,55 @@ function mehrOeffnen(){
 function mehrSchliessen(){
   document.getElementById("mehrsheet").style.display = "none";
   document.getElementById("abdunkler").style.display = "none";
+}
+/* ---- Einstellungsknopf am Handy, Verhalten wie der Menüknopf im Kontor ----
+   Neue Einstellung: hier und auf der Seite „Daten & Einstellungen“ (Rechner) eintragen. */
+const EINSTELLUNGEN = () => [
+  ...(hatDateiApi ? [
+    ["oeffnen","Datendatei öffnen …", dateiHandle ? "Verbunden: "+dateiHandle.name : "Keine Datei verbunden", dateiOeffnen],
+    ["dokumente","Neue Datendatei …", "Beginnt mit leerem Bestand", dateiNeu],
+    ["sichern","Exportieren", "Kopie herunterladen", exportieren],
+    ["belegimport","Importieren …", "Ersetzt den aktuellen Bestand", dateiImportFallback],
+  ] : [
+    ["oeffnen","Daten öffnen …", "Aus iCloud oder Dateien", dateiImportFallback],
+    ["sichern","Daten exportieren …", "In iCloud oder Dateien sichern", teilenOderHerunterladen],
+  ]),
+  ["verlauf","Schnappschüsse", "Früheren Stand wiederherstellen", snapshotDialog],
+  ["brief","Absender für Briefe", Z.absender?.name || "Noch nicht eingetragen", absenderDialog],
+  ["buchungen","Kostenarten", Z.kostenarten.length+" Einträge", () => modal("Kostenarten", kostenartenTabelle())],
+  ["kontrast","Hell/Dunkel", "", themeWechseln],
+];
+const km = document.getElementById("km"), kmBtn = document.getElementById("kmBtn"), kmInhalt = document.getElementById("kmInhalt");
+let kmPunkte = [];
+function kmBauen(){
+  kmPunkte = EINSTELLUNGEN();
+  kmInhalt.innerHTML = `<div class="km-titel">Einstellungen</div>` + kmPunkte.map(([bild,titel,text],i) =>
+    `<button class="km-z" type="button" data-i="${i}" ${bild==="kontrast"?'id="kmTheme"':""}>${sym(bild)}<span>${esc(titel)}${text?`<small>${esc(text)}</small>`:""}</span></button>`).join("") +
+    `<p>${bestandText()}</p>`;
+  [...kmInhalt.children].forEach((z,i) => z.style.setProperty("--i", i));
+}
+function kmHoehe(){ km.style.setProperty("--km-h", kmInhalt.offsetHeight+"px"); }
+function kmMenue(auf, fokus){
+  if (auf === km.classList.contains("auf")) return;
+  if (auf){ kmBauen(); kmInhalt.scrollTop = 0; kmHoehe(); }
+  km.classList.toggle("auf", auf); document.documentElement.classList.toggle("km-offen", auf);
+  kmBtn.setAttribute("aria-expanded", String(auf)); kmBtn.setAttribute("aria-label", auf ? "Einstellungen schließen" : "Einstellungen öffnen");
+  if (!auf && fokus) kmBtn.focus({preventScroll:true});
+}
+kmBtn.addEventListener("click", () => kmMenue(!km.classList.contains("auf")));
+kmInhalt.addEventListener("click", e => {
+  const z = e.target.closest(".km-z"); if (!z) return;
+  if (z.id!=="kmTheme") kmMenue(false, true);
+  kmPunkte[z.dataset.i][3]();
+});
+document.addEventListener("click", e => { if (!e.composedPath().includes(km)) kmMenue(false); });
+km.addEventListener("focusout", e => { if (e.relatedTarget && !km.contains(e.relatedTarget)) kmMenue(false); });
+addEventListener("keydown", e => { if (e.key==="Escape") kmMenue(false, true); });
+addEventListener("resize", () => { if (innerWidth>720) kmMenue(false); else if (km.classList.contains("auf")) kmHoehe(); });
+/* Seitenname im Kopf; die gleiche Überschrift im Inhalt blendet das Handy aus */
+function kopfTitel(){
+  document.getElementById("kopftitel").textContent = (SEITEN.find(([id]) => id===seite)||SEITEN[0])[1];
+  const h = document.querySelector("#inhalt>h2"); if (h) h.classList.add("im-kopf");
 }
 function tabellenAnnotieren(wurzel){
   (wurzel||document).querySelectorAll("table").forEach(t => {
@@ -804,6 +908,7 @@ function rendern(){
       <span>📄 Zuletzt verwendete Datendatei <b>${esc(gemerkterHandle.name)}</b> wieder verbinden?</span>
       <button class="primaer" onclick="gemerkteVerbinden()">Verbinden &amp; laden</button></div>` : "";
   document.getElementById("inhalt").innerHTML = banner + (R[seite]||rDashboard)();
+  kopfTitel();
   tabellenAnnotieren(document.getElementById("inhalt"));
   (window["nach_"+seite]||(()=>{}))();
 }
@@ -815,7 +920,7 @@ function modal(titel, koerperHtml, okText, onOk){
   if (!d){ d = document.createElement("dialog"); d.id="dlg"; document.body.appendChild(d); }
   modalOk = onOk;
   d.innerHTML = `<div class="dkopf">${esc(titel)}</div><div class="dkoerper">${koerperHtml}</div>
-    <div class="dfuss"><button onclick="document.getElementById('dlg').close()">Abbrechen</button>
+    <div class="dfuss"><button onclick="document.getElementById('dlg').close()">${okText?"Abbrechen":"Schließen"}</button>
     ${okText?`<button class="primaer" onclick="modalBestaetigen()">${esc(okText)}</button>`:""}</div>`;
   tabellenAnnotieren(d);
   d.showModal();
@@ -1821,7 +1926,7 @@ function nkBriefDialog(abrId){
   const flaeche = Z.wohneinheiten.filter(w=>w.objektId===a.objektId).reduce((x,w)=>x+(w.wohnflaeche||0),0);
   modal("Angaben zum Brief", `
     <div class="zeile"><div>${feld("br_datum","Briefdatum",a.briefdatum||heute(),"date")}</div><div>${feld("br_bis","Zahlbar bis",a.zahlbarBis||tagPlus(a.briefdatum||heute(),30),"date")}</div></div>
-    <p class="hinweis">Absender und Bankverbindung stehen unter „Daten &amp; Einstellungen“.</p>
+    <p class="hinweis">Absender und Bankverbindung stehen in den Einstellungen.</p>
     <h3>CO₂-Kosten der Heizung</h3>
     <p class="hinweis">Die Werte stehen auf der Rechnung des Energieversorgers. Den Vermieteranteil berechnet die App nach dem Stufenmodell für Wohngebäude. Leer lassen, wenn der Messdienst den Anteil schon abgezogen hat; dann seine Aufstellung dem Brief beilegen.</p>
     <div class="zeile"><div>${feldG("br_co2k","CO₂-Kosten",c.kostenCent)}</div><div>${feld("br_co2kg","CO₂-Ausstoß (kg)",zahl(c.kg))}</div></div>
@@ -2072,7 +2177,7 @@ function vzAnpassenDialog(abrId, maId){
 function nkDrucken(abrId){
   const a = byId(Z.nkAbrechnungen,abrId); if(!a?.mieterAbrechnungen?.length) return;
   const ab = Z.absender||{}, fehlt = [!ab.name&&"Name", !(ab.strasse&&ab.ort)&&"Anschrift", !ab.iban&&"IBAN"].filter(Boolean);
-  if (fehlt.length && !confirm(`Im Absender fehlt noch: ${fehlt.join(", ")}. Eintragen unter „Daten & Einstellungen“. Trotzdem drucken?`)) return;
+  if (fehlt.length && !confirm(`Im Absender fehlt noch: ${fehlt.join(", ")}. Eintragen in den Einstellungen. Trotzdem drucken?`)) return;
   document.getElementById("druckbereich").innerHTML = a.mieterAbrechnungen.map(m=>nkBrief(a,m)).join("");
   window.print();
 }
@@ -2619,8 +2724,17 @@ function rBilanz(){
 }
 
 /* ============ Seite: Daten & Einstellungen ============ */
-function rDaten(){
+function bestandText(){
   const n = l => (l||[]).length;
+  return `${n(Z.objekte)} Objekte · ${n(Z.wohneinheiten)} Wohneinheiten · ${n(Z.mietverhaeltnisse)} Mietverhältnisse · ${n(Z.kontakte)} Kontakte ·
+    ${n(Z.buchungen)} Buchungen · ${n(Z.dokumente)} Dokumente · ${n(Z.wegs)} WEG · ${n(Z.nkAbrechnungen)} NK-Abrechnungen`;
+}
+function kostenartenTabelle(){
+  return `<table><tr><th>Bezeichnung</th><th>Art</th><th>Umlagefähig</th><th>BetrKV</th><th>Standard-Schlüssel</th></tr>
+    ${Z.kostenarten.map(k=>`<tr><td>${esc(k.bezeichnung)}</td><td>${k.istEinnahme?"Einnahme":"Ausgabe"}</td>
+    <td>${k.istUmlagefaehig?"✓":"—"}</td><td>${k.betrKvNummer??"—"}</td><td>${k.istUmlagefaehig?verteilerName(k.standardVerteilerschluessel):"—"}</td></tr>`).join("")}</table>`;
+}
+function rDaten(){
   return `<h2>Daten &amp; Einstellungen</h2>
   <div class="karte"><h3 style="margin-top:0">Datendatei</h3>
     <p>${dateiHandle?("Aktuelle Datei: <b>"+esc(dateiHandle.name)+"</b> — Änderungen werden automatisch gespeichert.")
@@ -2643,12 +2757,9 @@ function rDaten(){
     <p class="hinweis">Automatisch beim Laden einer Datendatei und alle 6 Stunden bei Änderungen — gespeichert im Browser dieses Geräts (letzte 5). Ersetzt keine Datei-Backups per Export.</p>
     <div id="snapliste" class="hinweis">Lade …</div></div>
   <div class="karte"><h3 style="margin-top:0">Bestand</h3>
-    <p>${n(Z.objekte)} Objekte · ${n(Z.wohneinheiten)} Wohneinheiten · ${n(Z.mietverhaeltnisse)} Mietverhältnisse · ${n(Z.kontakte)} Kontakte ·
-    ${n(Z.buchungen)} Buchungen · ${n(Z.dokumente)} Dokumente · ${n(Z.wegs)} WEG · ${n(Z.nkAbrechnungen)} NK-Abrechnungen</p></div>
+    <p>${bestandText()}</p></div>
   <div class="karte"><h3 style="margin-top:0">Kostenarten</h3>
-    <table><tr><th>Bezeichnung</th><th>Art</th><th>Umlagefähig</th><th>BetrKV</th><th>Standard-Schlüssel</th></tr>
-    ${Z.kostenarten.map(k=>`<tr><td>${esc(k.bezeichnung)}</td><td>${k.istEinnahme?"Einnahme":"Ausgabe"}</td>
-    <td>${k.istUmlagefaehig?"✓":"—"}</td><td>${k.betrKvNummer??"—"}</td><td>${k.istUmlagefaehig?verteilerName(k.standardVerteilerschluessel):"—"}</td></tr>`).join("")}</table></div>`;
+    ${kostenartenTabelle()}</div>`;
 }
 
 function absenderDialog(){
@@ -2661,15 +2772,20 @@ function absenderDialog(){
     "Speichern", () => { Z.absender = {name:F("as_name"), strasse:F("as_str"), ort:F("as_ort"), iban:F("as_iban"), bank:F("as_bank")}; geaendert(); });
 }
 
-window.nach_daten = async () => {
-  const el = document.getElementById("snapliste"); if(!el) return;
+async function snapListe(el){
+  if(!el) return;
   const keys = (await snapshotKeys()).sort().reverse();
   el.innerHTML = !keys.length ? "Noch keine Schnappschüsse vorhanden." :
     `<table><tr><th>Zeitpunkt</th><th></th></tr>${keys.map(k=>
       `<tr><td>${new Date(k.slice(5)).toLocaleString("de-DE")}</td>
       <td><button class="klein" onclick="snapshotWiederherstellen('${k}')">Wiederherstellen …</button></td></tr>`).join("")}</table>`;
   tabellenAnnotieren(el);
-};
+}
+window.nach_daten = () => snapListe(document.getElementById("snapliste"));
+function snapshotDialog(){
+  modal("Schnappschüsse", `<p class="hinweis">Automatisch alle 6 Stunden bei Änderungen, die letzten 5 auf diesem Gerät. Ersetzt keinen Export.</p><div id="snapdialog" class="hinweis">Lade …</div>`);
+  snapListe(document.getElementById("snapdialog"));
+}
 
 /* ============ Start ============ */
 try{ const t = localStorage.getItem("immotool-theme"); if(t) document.documentElement.dataset.theme=t; }catch(e){}
