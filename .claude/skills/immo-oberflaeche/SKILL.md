@@ -45,9 +45,9 @@ Rechner: links Objekte und Klingelschilder, rechts Mieteingang, Anstehendes, Mie
 
 „Anstehend“ kommt nur aus vorhandenen Daten (`anstehendes()`): Rückstände, Auszüge in 90 Tagen, leere Einheiten, Frist der Nebenkostenabrechnung, Inbox. Neue Hinweise dort ergänzen, keine eigene Karte bauen.
 
-## Navigation
+## Navigation und Einstellungen
 
-Rechner: Seitenleiste. Handy (bis 720 px): Kopf mit Seitenname und Menüknopf (`#km`) wie im Kontor, keine untere Leiste, denn dort liegt eingebettet schon die Reiterleiste des Kontors. Neue Seiten erscheinen über `SEITEN` von selbst im Menü. Der Speicherstand steht dort unter „Daten & Einstellungen“; nur Warnungen mit ⚠ (`statusText()`) stehen am Handy weiter unten im Bild.
+Rechner: Seitenleiste mit allen Seiten. Handy (bis 720 px): untere Leiste mit „Mehr“ für die Seiten, sie bleibt. Oben rechts ein Einstellungsknopf (`#km`, Zahnrad) in Form und Bewegung des Menüknopfs im Kontor. Er enthält nur Einstellungen, keine Seiten. Neue Einstellung in `EINSTELLUNGEN` und auf der Seite „Daten & Einstellungen“ eintragen.
 
 ## Symbole
 
