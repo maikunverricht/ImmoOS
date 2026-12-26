@@ -344,7 +344,8 @@ button.schluessel::before{content:"";position:absolute;left:11px;top:50%;width:9
 "use strict";
 /* ============ Kern: Zustand, Speichern, Helfer ============ */
 const uid = () => crypto.randomUUID();
-const heute = () => new Date().toISOString().slice(0,10);
+const isoLokal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;   // Ortszeit, nicht UTC
+const heute = () => isoLokal(new Date());
 
 const SEED_KOSTENARTEN = (() => {
   const k = (id,bez,einnahme,umlage,betrkv,vs) => ({id,bezeichnung:bez,istEinnahme:einnahme,istUmlagefaehig:umlage,betrKvNummer:betrkv,standardVerteilerschluessel:vs});
@@ -412,52 +413,76 @@ let dateiHandle = null, dirty = false, speicherTimer = null;
 
 async function dateiNeu(){
   if (!window.showSaveFilePicker) return alert("Dieser Browser unterstützt das direkte Speichern nicht. Bitte Edge oder Chrome verwenden — oder über 'Exportieren' sichern.");
+  /* Ohne verbundene Datei zieht der Bestand aus dem Browser in die neue Datei um.
+     Ist schon eine verbunden, beginnt die neue leer; die alte bleibt, wie sie ist. */
+  const leer = !!dateiHandle;
+  if (leer && !confirm(`Neue Datendatei mit leerem Bestand anlegen? „${dateiHandle.name}“ bleibt unverändert erhalten.`)) return;
   try{
-    dateiHandle = await showSaveFilePicker({suggestedName:"immotool-daten.json",
+    const h = await showSaveFilePicker({suggestedName:"immotool-daten.json",
       types:[{description:"ImmoTool-Daten",accept:{"application/json":[".json"]}}]});
-    Z = neuerZustand(); await speichern(); handleMerken(); rendern();
+    if (leer){ clearTimeout(speicherTimer); if (dirty) await speichern(); await snapshotSichern(); Z = neuerZustand(); }
+    dateiHandle = h; gemerkterHandle = null;
+    await speichern(); handleMerken(); rendern();
   }catch(e){ if(e.name!=="AbortError") alert("Fehler: "+e.message); }
 }
 async function dateiOeffnen(){
   if (!window.showOpenFilePicker) return dateiImportFallback();
   try{
     const [h] = await showOpenFilePicker({types:[{description:"ImmoTool-Daten",accept:{"application/json":[".json"]}}]});
-    dateiHandle = h;
-    handleMerken();
     const f = await h.getFile();
-    ladeJson(await f.text());
+    if (!await ladeJson(await f.text(), h)) return;   // erst prüfen, dann verbinden: sonst würde eine fremde Datei überschrieben
+    handleMerken();
   }catch(e){ if(e.name!=="AbortError") alert("Fehler beim Öffnen: "+e.message); }
 }
-function ladeJson(text){
+const bestandLeer = z => !["objekte","kontakte","buchungen","dokumente","wegs"].some(k=>(z[k]||[]).length);
+const bestandKurz = z => `${(z.objekte||[]).length} Objekte, ${(z.kontakte||[]).length} Kontakte, ${(z.buchungen||[]).length} Buchungen`;
+/* Ersetzt den Bestand. handle: die Datei, aus der er kommt. Liefert false, wenn nichts übernommen wurde. */
+async function ladeJson(text, handle, ohneFrage){
+  let neu;
   try{
     const d = JSON.parse(text);
-    if (!d.meta || !Array.isArray(d.objekte)) throw new Error("Keine ImmoTool-Datendatei.");
-    Z = zustandMigrieren(Object.assign(neuerZustand(), d));
-    if (!hatDateiApi){ dirty=true; idbSpeichern(); } else { dirty=false; }
-    if (!_restoreLauf){ letzterSnapshot = Date.now(); snapshotSichern(); }
-    statusZeigen(); rendern();
-  }catch(e){ alert("Datei konnte nicht gelesen werden: "+e.message); }
+    if (!d || !d.meta || !Array.isArray(d.objekte)) throw new Error("Keine ImmoTool-Datendatei.");
+    neu = zustandMigrieren(Object.assign(neuerZustand(), d));
+  }catch(e){ alert("Datei konnte nicht gelesen werden: "+e.message); return false; }
+  if (!ohneFrage && !bestandLeer(Z)){
+    if (!confirm(`Der aktuelle Bestand (${bestandKurz(Z)}) wird durch die Datei (${bestandKurz(neu)}) ersetzt. Der bisherige Stand bleibt unter „Schnappschüsse“ erhalten. Fortfahren?`)) return false;
+    await snapshotSichern();
+  }
+  clearTimeout(speicherTimer);
+  if (handle && dateiHandle && dirty) await speichern();   // letzte Eingaben noch in die bisherige Datei
+  Z = neu; browserOffen = false;
+  if (handle){ dateiHandle = handle; gemerkterHandle = null; dirty = false; browserSichern(); }
+  else { dirty = true; dateiHandle ? speichern() : idbSpeichern(); }
+  if (!_restoreLauf){ letzterSnapshot = Date.now(); snapshotSichern(); }
+  statusZeigen(); rendern();
+  return true;
 }
+let stand = 0;   // zählt Änderungen: was während des Speicherns dazukommt, gilt weiter als ungespeichert
 async function speichern(){
   if (!dateiHandle) return;
+  const s = stand;
   try{
     Z.meta.geaendert = new Date().toISOString();
     const w = await dateiHandle.createWritable();
     await w.write(JSON.stringify(Z, null, 1));
     await w.close();
-    dirty=false; statusZeigen();
-  }catch(e){ document.getElementById("speicherstatus").textContent = "⚠ Speichern fehlgeschlagen: "+e.message; }
+    if (s===stand) dirty=false;
+    browserOffen = false; browserSichern(); statusZeigen();
+  }catch(e){
+    browserOffen = true; browserSichern();
+    document.getElementById("speicherstatus").textContent = "⚠ Datei nicht beschreibbar, Stand liegt im Browser: "+e.message;
+  }
 }
 function geaendert(){
-  dirty = true; statusZeigen();
+  dirty = true; stand++; statusZeigen();
   if (Date.now()-letzterSnapshot > 21600e3){ letzterSnapshot = Date.now(); snapshotSichern(); }
   clearTimeout(speicherTimer);
   speicherTimer = setTimeout(()=>{ dateiHandle ? speichern() : idbSpeichern(); }, 800);
 }
 function statusZeigen(){
-  document.getElementById("dateiinfo").textContent = dateiHandle ? ("📄 "+dateiHandle.name) : (hatDateiApi ? "Keine Datendatei" : "📱 Browser-Speicher");
+  document.getElementById("dateiinfo").textContent = dateiHandle ? ("📄 "+dateiHandle.name) : (hatDateiApi ? "Browser-Speicher" : "📱 Browser-Speicher");
   document.getElementById("speicherstatus").textContent = dateiHandle ? (dirty?"Speichert …":"✓ Gespeichert")
-    : hatDateiApi ? (dirty?"⚠ Ungespeichert — Datei anlegen oder exportieren!":"")
+    : hatDateiApi ? (dirty?"Speichert …":bestandLeer(Z)?"":"✓ Nur in diesem Browser gespeichert")
     : (dirty?"Speichert …":"✓ Im Gerät gespeichert — Backup per Export");
 }
 function exportieren(){
@@ -470,11 +495,18 @@ function dateiImportFallback(){
   inp.onchange = async () => { if(inp.files[0]) ladeJson(await inp.files[0].text()); };
   inp.click();
 }
-window.addEventListener("beforeunload", e => { if (dirty && !dateiHandle && hatDateiApi){ e.preventDefault(); e.returnValue=""; } });
+window.addEventListener("beforeunload", e => { if (dirty && hatDateiApi){ browserSichern(); e.preventDefault(); e.returnValue=""; } });
+/* Beim Wegwischen oder Schließen nicht auf den Zeitgeber warten */
+const sofortSichern = () => { if (dirty){ if (dateiHandle) browserOffen = true; browserSichern(); } };
+window.addEventListener("pagehide", sofortSichern);
+document.addEventListener("visibilitychange", () => { if (document.hidden) sofortSichern(); });
 window.addEventListener("keydown", e => { if((e.ctrlKey||e.metaKey)&&e.key==="s"){ e.preventDefault(); dateiHandle?speichern():exportieren(); } });
 
 
-/* ---- IndexedDB-Zwischenspeicher (für iPhone/iPad ohne Datei-API) ---- */
+/* ---- Browser-Speicher (IndexedDB) ----
+   Hier liegt immer der letzte Stand, auch am Rechner und auch neben einer Datendatei.
+   meta.browser sagt, wie er zur Datei steht: "spiegel" = gleich, "offen" = enthält mehr als die Datei. */
+let browserOffen = false;
 let _idb = null;
 function idbOeffnen(){
   return new Promise(res => {
@@ -487,12 +519,35 @@ function idbOeffnen(){
   });
 }
 async function idbSpeichern(){
+  browserOffen = true;
+  const s = stand;
+  if (await browserSichern()){ if (s===stand) dirty = false; statusZeigen(); }
+  else document.getElementById("speicherstatus").textContent = "⚠ Browser speichert nicht — bitte exportieren!";
+}
+async function browserSichern(){
+  const json = JSON.stringify({...Z, meta:{...Z.meta, browser:browserOffen?"offen":"spiegel"}});
   if (!_idb) _idb = await idbOeffnen();
-  if (!_idb) return;
+  if (!_idb) return false;
+  return new Promise(res => {
+    try{
+      const t = _idb.transaction("daten","readwrite");
+      t.objectStore("daten").put(json, "zustand");
+      t.oncomplete = () => res(true);
+      t.onerror = t.onabort = () => res(false);
+    }catch(e){ res(false); }
+  });
+}
+/* Stand aus dem Browser übernehmen. nurMitMarke: ältere Stände ohne Marke neben einer Datei ignorieren. */
+async function browserLaden(nurMitMarke){
+  const text = await idbLaden(); if (!text) return false;
   try{
-    _idb.transaction("daten","readwrite").objectStore("daten").put(JSON.stringify(Z), "zustand");
-    dirty = false; statusZeigen();
-  }catch(e){}
+    const z = JSON.parse(text), art = z.meta?.browser;
+    if (nurMitMarke && !art) return false;
+    Z = zustandMigrieren(Object.assign(neuerZustand(), z)); delete Z.meta.browser;
+    browserOffen = art!=="spiegel";
+    letzterSnapshot = Date.now(); snapshotSichern();
+    return true;
+  }catch(e){ return false; }
 }
 async function idbLaden(key="zustand"){
   if (!_idb) _idb = await idbOeffnen();
@@ -528,20 +583,41 @@ async function gemerkteVerbinden(){
   if (!gemerkterHandle) return;
   try{
     if (await gemerkterHandle.requestPermission({mode:"readwrite"}) !== "granted") return;
-    dateiHandle = gemerkterHandle; gemerkterHandle = null;
-    const f = await dateiHandle.getFile();
-    ladeJson(await f.text());
+    const h = gemerkterHandle, text = await (await h.getFile()).text();
+    if (browserOffen && !bestandLeer(Z)) return standWaehlen(h, text);
+    if (await ladeJson(text, h, true)) handleMerken();
   }catch(e){ alert("Datei konnte nicht verbunden werden: "+e.message); }
+}
+
+/* Datei und Browser haben sich getrennt entwickelt: fragen, nie still überschreiben */
+function standWaehlen(h, text){
+  let d; try{ d = JSON.parse(text); if (!Array.isArray(d.objekte)) d = null; }catch(e){ d = null; }
+  if (!d) return alert("Die Datei „"+h.name+"“ ist keine ImmoTool-Datendatei.");
+  modal("Welcher Stand soll gelten?", `
+    <p>Im Browser stehen Eingaben, die noch nicht in der Datei „${esc(h.name)}“ sind.</p>
+    <p><b>Browser:</b> ${esc(bestandKurz(Z))}<br><b>Datei:</b> ${esc(bestandKurz(d))}${d.meta?.geaendert?`, gespeichert ${esc(new Date(d.meta.geaendert).toLocaleString("de-DE"))}`:""}</p>
+    <p class="hinweis">Der andere Stand bleibt unter „Schnappschüsse“ erhalten.</p>
+    <div class="werkzeuge"><button id="sw_browser">Stand aus dem Browser</button><button id="sw_datei">Stand aus der Datei</button></div>`);
+  document.getElementById("sw_browser").onclick = async () => {
+    document.getElementById("dlg").close();
+    await snapshotSichern(JSON.stringify(d));
+    dateiHandle = h; gemerkterHandle = null; await speichern(); handleMerken(); rendern();
+  };
+  document.getElementById("sw_datei").onclick = async () => {
+    document.getElementById("dlg").close();
+    await snapshotSichern();
+    if (await ladeJson(text, h, true)) handleMerken();
+  };
 }
 
 /* ---- Automatische Schnappschüsse (IndexedDB): beim Laden + alle 6 h bei Änderungen, letzte 5 ---- */
 let letzterSnapshot = 0, _restoreLauf = false;
-async function snapshotSichern(){
+async function snapshotSichern(json = JSON.stringify(Z)){
   if (!_idb) _idb = await idbOeffnen();
   if (!_idb) return;
   try{
     const store = _idb.transaction("daten","readwrite").objectStore("daten");
-    store.put(JSON.stringify(Z), "snap:"+new Date().toISOString());
+    store.put(json, "snap:"+new Date().toISOString());
     const rq = store.getAllKeys();
     rq.onsuccess = () => {
       const snaps = rq.result.map(String).filter(k=>k.startsWith("snap:")).sort();
@@ -565,10 +641,10 @@ async function snapshotWiederherstellen(key){
   const json = await idbLaden(key);
   if (!json) return alert("Schnappschuss nicht gefunden.");
   document.getElementById("dlg")?.close();
+  await snapshotSichern();   // auch der jetzige Stand lässt sich zurückholen
   _restoreLauf = true;
-  ladeJson(json);
+  await ladeJson(json, null, true);
   _restoreLauf = false;
-  geaendert();
 }
 async function teilenOderHerunterladen(){
   const blob = new Blob([JSON.stringify(Z,null,1)], {type:"application/json"});
@@ -686,7 +762,7 @@ const mvAktivAm = (mv, isoVon, isoBis) => mv.mietbeginn <= isoBis && (!mv.mieten
 
 function sollErzeugen(jahr, monat){
   const von = `${jahr}-${String(monat).padStart(2,"0")}-01`;
-  const bis = new Date(jahr, monat, 0).toISOString().slice(0,10);
+  const bis = isoLokal(new Date(jahr, monat, 0));
   const vorhandene = new Set(Z.buchungen.filter(b => b.istSoll && b.quelle==="SollStellung" && b.datum.startsWith(von.slice(0,7)) && b.quellenReferenzId).map(b=>b.quellenReferenzId));
   let erzeugt=0, schonDa=0;
   for (const mv of Z.mietverhaeltnisse){
@@ -760,6 +836,7 @@ function eingangDialog(sollId){
     aus?"Auszahlung buchen":"Eingang buchen", () => {
       const betrag = parseEuro(F("ei_betrag"));
       if (!F("ei_datum") || betrag==null || betrag<=0){ alert("Zahldatum und Betrag angeben."); return false; }
+      if (betrag>offen && !confirm(`${euro(betrag-offen)} mehr als offen. Gebucht werden nur ${euro(offen)}, den Rest bitte als eigene Buchung erfassen. Fortfahren?`)) return false;
       eingangBestaetigen(sollId, Math.min(betrag, offen), F("ei_datum"));
     });
 }
@@ -843,7 +920,7 @@ function mehrSchliessen(){
 const EINSTELLUNGEN = () => [
   ...(hatDateiApi ? [
     ["oeffnen","Datendatei öffnen …", dateiHandle ? "Verbunden: "+dateiHandle.name : "Keine Datei verbunden", dateiOeffnen],
-    ["dokumente","Neue Datendatei …", "Beginnt mit leerem Bestand", dateiNeu],
+    ["dokumente","Neue Datendatei …", dateiHandle ? "Beginnt mit leerem Bestand" : "Übernimmt den aktuellen Bestand", dateiNeu],
     ["sichern","Exportieren", "Kopie herunterladen", exportieren],
     ["belegimport","Importieren …", "Ersetzt den aktuellen Bestand", dateiImportFallback],
   ] : [
@@ -929,6 +1006,14 @@ function modalBestaetigen(){
   if (modalOk && modalOk()===false) return;   // false = offen lassen (Validierungsfehler)
   document.getElementById("dlg").close();
   rendern();
+}
+/* IBAN mit Prüfziffer (ISO 13616) */
+function ibanGueltig(s){
+  s = s.replace(/\s/g,"").toUpperCase();
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(s) || (s.startsWith("DE") && s.length!==22)) return false;
+  let rest = 0;
+  for (const c of s.slice(4)+s.slice(0,4)) for (const z of String(parseInt(c,36))) rest = (rest*10+ +z)%97;
+  return rest===1;
 }
 const F = id => document.getElementById(id)?.value?.trim() ?? "";
 const FC = id => document.getElementById(id)?.checked ?? false;
@@ -1137,21 +1222,23 @@ function kontoVorschlaege(zeilen){
     return {s, offen:s.betragCent-ist};
   }).filter(x=>x.offen>0);
   return zeilen.filter(z=>z.betragCent>0).map(z=>{
-    let beste=null, score=0;
+    let beste=null, score=0, naehe=Infinity;
     for (const o of offene){
       let p=0;
       const betragPasst = z.betragCent===o.offen || z.betragCent===o.s.betragCent;
       if (betragPasst) p+=50; else if (Math.abs(z.betragCent-o.offen)<=100) p+=25;
       const tage = Math.abs((new Date(z.datum)-new Date(o.s.datum))/864e5);
       if (tage<=45) p+=15;
-      const k = byId(Z.kontakte, o.s.kontaktId);
+      const k = byId(Z.kontakte, o.s.kontaktId); let person = false;
       if (k){
-        if (z.iban && (k.bankverbindungen||[]).some(b=>(b.iban||"").replace(/\s/g,"").toLowerCase()===z.iban.toLowerCase())) p+=35;
+        if (z.iban && (k.bankverbindungen||[]).some(b=>(b.iban||"").replace(/\s/g,"").toLowerCase()===z.iban.toLowerCase())){ p+=35; person = true; }
         const nn = (k.nachname||"").toLowerCase();
-        if (nn && ((z.name||"").toLowerCase().includes(nn) || (z.zweck||"").toLowerCase().includes(nn))) p+=20;
+        if (nn && ((z.name||"").toLowerCase().includes(nn) || (z.zweck||"").toLowerCase().includes(nn))){ p+=20; person = true; }
       }
-      const gesamt = (betragPasst||p>=50) ? Math.min(p,100) : 0;
-      if (gesamt>score){ score=gesamt; beste=o; }
+      /* Teilzahlung: Mieter erkannt, Betrag kleiner. Immer unsicher, das Häkchen setzt der Nutzer. */
+      const teil = person && tage<=45 && z.betragCent<o.offen;
+      const gesamt = betragPasst ? Math.min(p,100) : p>=50 || teil ? Math.min(p,75) : 0;
+      if (gesamt>score || (gesamt && gesamt===score && tage<naehe)){ score=gesamt; beste=o; naehe=tage; }   // bei Gleichstand der nähere Monat
     }
     return {zeile:z, sollId:beste?.s.id??null, sollText:beste?.s.bezeichnung??"", offen:beste?.offen??0,
       mieter:beste?kontaktName(beste.s.kontaktId):"", konfidenz:score, uebernehmen:score>=80};
@@ -1160,23 +1247,33 @@ function kontoVorschlaege(zeilen){
 let _vorschlaege = [];
 function kontoimportDialog(zeilen){
   _vorschlaege = kontoVorschlaege(zeilen);
+  const wahl = Z.buchungen.filter(b=>b.istSoll && b.betragCent>0 && (b.quelle==="SollStellung"||b.quelle==="Nebenkosten") && sollOffen(b)>0).sort((a,b)=>b.datum.localeCompare(a.datum));
   const koerper = !_vorschlaege.length ? `<p>Keine Gutschriften in der Datei gefunden.</p>` :
   `<p class="hinweis">${_vorschlaege.length} Gutschrift(en). Häkchen = wird als Mieteingang übernommen.</p>
   <table><tr><th></th><th>Datum</th><th>Von</th><th class="r">Betrag</th><th>Zuordnung</th><th>Konfidenz</th></tr>
   ${_vorschlaege.map((v,i)=>`<tr>
-    <td><input type="checkbox" id="vs${i}" style="width:auto" ${v.uebernehmen?"checked":""} ${v.sollId?"":"disabled"}></td>
+    <td><input type="checkbox" id="vs${i}" style="width:auto" ${v.uebernehmen?"checked":""} ${v.sollId?"":"disabled"} aria-label="Übernehmen"></td>
     <td>${datumDE(v.zeile.datum)}</td><td>${esc(v.zeile.name||v.zeile.zweck.slice(0,30))}</td>
     <td class="r">${euro(v.zeile.betragCent)}</td>
-    <td>${v.sollId?esc(v.sollText):'<span class="muted">kein Treffer</span>'}</td>
-    <td>${v.sollId?(v.konfidenz>=80?`<span class="gruen">sicher (${v.konfidenz} %)</span>`:`<span class="gelb">unsicher (${v.konfidenz} %)</span>`):"—"}</td>
+    <td>${wahl.length?`<select id="vz${i}" aria-label="Zuordnung" style="min-width:180px" onchange="vorschlagZuordnen(${i},this.value)"><option value="">nicht zuordnen</option>${wahl.map(b=>`<option value="${esc(b.id)}" ${b.id===v.sollId?"selected":""}>${esc(b.bezeichnung.replace(/^Soll /,""))} · offen ${euro(sollOffen(b))}</option>`).join("")}</select>`:'<span class="muted">nichts offen</span>'}</td>
+    <td id="vk${i}">${v.sollId?(v.konfidenz>=80?`<span class="gruen">sicher (${v.konfidenz} %)</span>`:`<span class="gelb">unsicher (${v.konfidenz} %)</span>`):"—"}</td>
   </tr>`).join("")}</table>`;
   modal("Kontoauszug-Import — Zuordnungsvorschläge", koerper, _vorschlaege.length?"Übernehmen":"", () => {
-    let n=0;
+    let n=0, zuviel=0;
     _vorschlaege.forEach((v,i)=>{
-      if (v.sollId && document.getElementById("vs"+i)?.checked){ eingangBestaetigen(v.sollId, Math.min(v.zeile.betragCent, v.offen), v.zeile.datum); n++; }
+      const s = v.sollId && document.getElementById("vs"+i)?.checked && byId(Z.buchungen, v.sollId); if (!s) return;
+      const offen = sollOffen(s);   // frisch rechnen: zwei Zeilen können dieselbe Miete betreffen
+      zuviel += Math.max(0, v.zeile.betragCent-offen);
+      if (offen>0){ eingangBestaetigen(s.id, Math.min(v.zeile.betragCent, offen), v.zeile.datum); n++; }
     });
-    setTimeout(()=>alert(n+" Mieteingang/Mieteingänge gebucht."),50);
+    setTimeout(()=>alert((n===1?"1 Mieteingang":n+" Mieteingänge")+" gebucht."+(zuviel?` ${euro(zuviel)} waren mehr als offen und sind nicht gebucht.`:"")),50);
   });
+}
+function vorschlagZuordnen(i, sollId){
+  const h = document.getElementById("vs"+i);
+  _vorschlaege[i].sollId = sollId||null;
+  h.disabled = !sollId; h.checked = !!sollId;
+  document.getElementById("vk"+i).textContent = sollId ? "von Hand" : "—";
 }
 function themeWechseln(){
   const h = document.documentElement;
@@ -1213,6 +1310,7 @@ function kontaktDialog(id){
     <label for="k_notiz">Notizen</label><textarea id="k_notiz" rows="2">${esc(k.notizen||"")}</textarea>`,
     "Speichern", () => {
       if (!F("k_nach") && !F("k_firma")){ alert("Nachname oder Firmenname angeben."); return false; }
+      if (F("k_iban") && !ibanGueltig(F("k_iban"))){ alert("Die IBAN stimmt nicht. Bitte auf Zahlendreher prüfen."); return false; }
       const ziel = id ? k : {id:uid(), bankverbindungen:[]};
       Object.assign(ziel, {typ:F("k_typ"), vorname:F("k_vor")||null, nachname:F("k_nach"), firmenname:F("k_firma")||null,
         adresse:{strasse:F("k_str")||null, hausnummer:F("k_nr")||null, plz:F("k_plz")||null, ort:F("k_ort")||null},
@@ -1459,6 +1557,10 @@ function mvDialog(weId, id){
     <p class="hinweis">Die Garagen-/Stellplatzmiete wird bei Soll-Stellung und Zahlungseingang automatisch als eigene Einnahmeart getrennt verbucht (steuerlicher Ausweis, z. B. Anlage V).</p>`,
     "Speichern", () => {
       if (!F("mv_von")){ alert("Mietbeginn angeben."); return false; }
+      const von = F("mv_von"), bis = F("mv_bis");
+      if (bis && bis<von){ alert("Das Mietende liegt vor dem Mietbeginn."); return false; }
+      const doppelt = Z.mietverhaeltnisse.find(x=>x.id!==id && x.wohneinheitId===(m.wohneinheitId||weId) && mvAktivAm(x, von, bis||"9999-12-31"));
+      if (doppelt && !confirm(`In dieser Zeit ist die Wohneinheit schon an ${kontaktName(doppelt.mieterId)} vermietet (${datumDE(doppelt.mietbeginn)} – ${doppelt.mietende?datumDE(doppelt.mietende):"offen"}). Trotzdem speichern?`)) return false;
       const ziel = id ? m : {id:uid(), wohneinheitId:weId};
       Object.assign(ziel,{mieterId:F("mv_mieter"), mietbeginn:F("mv_von"), mietende:F("mv_bis")||null,
         personenzahl:+F("mv_pers")||1, kaltmieteCent:parseEuro(F("mv_kalt"))||0,
@@ -2738,10 +2840,10 @@ function rDaten(){
   return `<h2>Daten &amp; Einstellungen</h2>
   <div class="karte"><h3 style="margin-top:0">Datendatei</h3>
     <p>${dateiHandle?("Aktuelle Datei: <b>"+esc(dateiHandle.name)+"</b> — Änderungen werden automatisch gespeichert.")
-    :hatDateiApi?'<span class="gelb">⚠ Keine Datendatei verbunden — Daten gehen beim Schließen verloren!</span>'
+    :hatDateiApi?'<span class="gelb">Keine Datendatei verbunden.</span> Änderungen werden nur in diesem Browser gespeichert. Mit einer Datendatei sind sie auch sicher, wenn der Browser-Speicher geleert wird.'
     :'Änderungen werden automatisch im Gerätespeicher dieses Browsers gesichert.'}</p>
     <div class="werkzeuge">
-      ${hatDateiApi?`<button class="primaer" onclick="dateiNeu()">Neue Datendatei anlegen …</button>
+      ${hatDateiApi?`<button class="primaer" onclick="dateiNeu()">${dateiHandle?"Neue leere Datendatei …":"Bestand in Datendatei speichern …"}</button>
       <button onclick="dateiOeffnen()">Datendatei öffnen …</button>
       <button onclick="exportieren()">Exportieren (Download)</button>
       <button onclick="dateiImportFallback()">Importieren (Datei wählen)</button>`
@@ -2769,7 +2871,9 @@ function absenderDialog(){
     ${feld("as_str","Straße und Hausnummer",a.strasse)}
     ${feld("as_ort","PLZ und Ort",a.ort)}
     <div class="zeile"><div>${feld("as_iban","IBAN",a.iban)}</div><div>${feld("as_bank","Bank (optional)",a.bank)}</div></div>`,
-    "Speichern", () => { Z.absender = {name:F("as_name"), strasse:F("as_str"), ort:F("as_ort"), iban:F("as_iban"), bank:F("as_bank")}; geaendert(); });
+    "Speichern", () => {
+      if (F("as_iban") && !ibanGueltig(F("as_iban"))){ alert("Die IBAN stimmt nicht. Bitte auf Zahlendreher prüfen."); return false; }
+      Z.absender = {name:F("as_name"), strasse:F("as_str"), ort:F("as_ort"), iban:F("as_iban"), bank:F("as_bank")}; geaendert(); });
 }
 
 async function snapListe(el){
@@ -2790,23 +2894,20 @@ function snapshotDialog(){
 /* ============ Start ============ */
 try{ const t = localStorage.getItem("immotool-theme"); if(t) document.documentElement.dataset.theme=t; }catch(e){}
 (async () => {
-  if (!hatDateiApi){
-    const gespeichert = await idbLaden();
-    if (gespeichert){ try{ Z = zustandMigrieren(Object.assign(neuerZustand(), JSON.parse(gespeichert))); letzterSnapshot = Date.now(); snapshotSichern(); }catch(e){} }
-  } else {
-    const h = await handleLaden();
-    if (h){
-      try{
-        if (await h.queryPermission({mode:"readwrite"}) === "granted"){
-          dateiHandle = h;
-          const f = await h.getFile();
-          Z = zustandMigrieren(Object.assign(neuerZustand(), JSON.parse(await f.text())));
-          letzterSnapshot = Date.now(); snapshotSichern();
-        } else {
-          gemerkterHandle = h;
-        }
-      }catch(e){ gemerkterHandle = null; }
-    }
+  const h = hatDateiApi ? await handleLaden() : null;
+  if (!h) await browserLaden();
+  else {
+    try{
+      if (await h.queryPermission({mode:"readwrite"}) === "granted"){
+        const text = await (await h.getFile()).text();
+        await browserLaden(true);
+        if (browserOffen && !bestandLeer(Z)){ gemerkterHandle = h; rendern(); return standWaehlen(h, text); }
+        Z = zustandMigrieren(Object.assign(neuerZustand(), JSON.parse(text)));
+        dateiHandle = h; letzterSnapshot = Date.now(); snapshotSichern();
+      } else {
+        await browserLaden(true); gemerkterHandle = h;
+      }
+    }catch(e){ gemerkterHandle = h; }
   }
   rendern();
 })();
